@@ -1,10 +1,18 @@
 """
 quality/models.py
-الخطة التشغيلية + لجنة المراجعة الذاتية + ربط المنفذين
+الخطة التشغيلية + لجنة موحّدة (تنفيذية + مراجعة ذاتية) + ربط المنفذين
 الهيكل الهرمي: مجال → هدف → مؤشر → إجراء → دليل
+
+التغييرات في هذا الإصدار (الإصلاح #2):
+- دمج OperationalPlanExecutorCommittee مع QualityCommitteeMember
+- إضافة committee_type لتمييز نوع اللجنة
+- إضافة صلاحيات على مستوى الفرد (can_execute / can_review / can_report)
+- إضافة CommitteeManager للاستعلامات المتقدمة
+- إزالة advanced_search من النموذج ونقلها للـ Manager
 """
 import uuid
 from django.db import models
+from django.db.models import Q
 from django.utils import timezone
 from core.models import School, CustomUser
 
@@ -13,9 +21,9 @@ def _uuid():
     return uuid.uuid4()
 
 
-# ─────────────────────────────────────────────
+# ─────────────────────────────────────────────────────────────
 # 1. الهيكل الهرمي للخطة التشغيلية
-# ─────────────────────────────────────────────
+# ─────────────────────────────────────────────────────────────
 
 class OperationalDomain(models.Model):
     """المجال: التحصيل الأكاديمي / القيادة والإدارة / ..."""
@@ -30,7 +38,10 @@ class OperationalDomain(models.Model):
         verbose_name_plural = "المجالات"
         ordering            = ["order", "name"]
         constraints = [
-            models.UniqueConstraint(fields=["school", "name", "academic_year"], name="unique_domain_per_year")
+            models.UniqueConstraint(
+                fields=["school", "name", "academic_year"],
+                name="unique_domain_per_year",
+            )
         ]
 
     def __str__(self):
@@ -87,40 +98,50 @@ class OperationalIndicator(models.Model):
 
 class OperationalProcedure(models.Model):
     STATUS = [
-        ("In Progress", "قيد التنفيذ"),
-        ("Completed",   "مكتمل"),
-        ("Cancelled",   "ملغى"),
-        ("Not Started", "لم يبدأ"),
+        ("Not Started",    "لم يبدأ"),
+        ("In Progress",    "قيد التنفيذ"),
+        ("Pending Review", "بانتظار المراجعة"),
+        ("Completed",      "مكتمل"),
+        ("Cancelled",      "ملغى"),
     ]
     EVIDENCE_TYPE = [
-        ("وصفي",       "وصفي"),
-        ("كمي",        "كمي"),
-        ("كمي/وصفي",  "كمي/وصفي"),
-        ("",           "—"),
+        ("وصفي",      "وصفي"),
+        ("كمي",       "كمي"),
+        ("كمي/وصفي", "كمي/وصفي"),
+        ("",          "—"),
     ]
 
-    id            = models.UUIDField(primary_key=True, default=_uuid, editable=False)
-    indicator     = models.ForeignKey(OperationalIndicator, on_delete=models.CASCADE, related_name="procedures")
-    school        = models.ForeignKey(School, on_delete=models.CASCADE, related_name="procedures")
-    number        = models.CharField(max_length=30, verbose_name="رقم الإجراء", db_index=True)
-    text          = models.TextField(verbose_name="نص الإجراء")
+    id        = models.UUIDField(primary_key=True, default=_uuid, editable=False)
+    indicator = models.ForeignKey(OperationalIndicator, on_delete=models.CASCADE, related_name="procedures")
+    school    = models.ForeignKey(School, on_delete=models.CASCADE, related_name="procedures")
+    number    = models.CharField(max_length=30, verbose_name="رقم الإجراء", db_index=True)
+    text      = models.TextField(verbose_name="نص الإجراء")
 
-    # المنفذ — نص + مستخدم مربوط
+    # المنفذ — نص موحَّد + مستخدم مربوط
     executor_norm = models.CharField(max_length=100, verbose_name="المنفذ (نص)", db_index=True)
     executor_user = models.ForeignKey(
         CustomUser, on_delete=models.SET_NULL, null=True, blank=True,
-        related_name="assigned_procedures", verbose_name="المنفذ (مستخدم)"
+        related_name="assigned_procedures", verbose_name="المنفذ (مستخدم)",
     )
 
-    date_range           = models.CharField(max_length=50, verbose_name="الفترة الزمنية", blank=True)
-    status               = models.CharField(max_length=15, choices=STATUS, default="In Progress", db_index=True)
-    evaluation           = models.TextField(blank=True, verbose_name="التقييم")
-    evaluation_notes     = models.TextField(blank=True, verbose_name="ملاحظات التقييم")
-    follow_up            = models.TextField(blank=True, verbose_name="المتابعة")
-    comments             = models.TextField(blank=True, verbose_name="تعليقات")
-    evidence_type        = models.CharField(max_length=20, choices=EVIDENCE_TYPE, blank=True)
+    date_range               = models.CharField(max_length=50, verbose_name="الفترة الزمنية", blank=True)
+    deadline                 = models.DateField(null=True, blank=True, verbose_name="الموعد النهائي")
+    status                   = models.CharField(max_length=20, choices=STATUS, default="In Progress", db_index=True)
+    evaluation               = models.TextField(blank=True, verbose_name="التقييم")
+    evaluation_notes         = models.TextField(blank=True, verbose_name="ملاحظات التقييم")
+    follow_up                = models.TextField(blank=True, verbose_name="المتابعة")
+    comments                 = models.TextField(blank=True, verbose_name="تعليقات")
+    evidence_type            = models.CharField(max_length=20, choices=EVIDENCE_TYPE, blank=True)
     evidence_source_employee = models.TextField(blank=True, verbose_name="موظف مصدر الدليل")
-    evidence_source_file = models.TextField(blank=True, verbose_name="ملف مصدر الدليل")
+    evidence_source_file     = models.TextField(blank=True, verbose_name="ملف مصدر الدليل")
+
+    # حقول المراجعة (Approval Workflow)
+    reviewed_by  = models.ForeignKey(
+        CustomUser, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="reviewed_procedures", verbose_name="المراجع",
+    )
+    reviewed_at  = models.DateTimeField(null=True, blank=True, verbose_name="تاريخ المراجعة")
+    review_note  = models.TextField(blank=True, verbose_name="ملاحظة المراجعة")
 
     academic_year = models.CharField(max_length=9, default="2025-2026")
     created_at    = models.DateTimeField(auto_now_add=True)
@@ -134,6 +155,7 @@ class OperationalProcedure(models.Model):
             models.Index(fields=["school", "status"]),
             models.Index(fields=["executor_norm"]),
             models.Index(fields=["school", "academic_year"]),
+            models.Index(fields=["deadline"]),
         ]
 
     def __str__(self):
@@ -158,14 +180,13 @@ class ProcedureEvidence(models.Model):
         return f"{self.title} — {self.procedure.number}"
 
 
-# ─────────────────────────────────────────────
-# 2. ربط المنفذين بالمستخدمين ← الجديد
-# ─────────────────────────────────────────────
+# ─────────────────────────────────────────────────────────────
+# 2. ربط المنفذين بالمستخدمين
+# ─────────────────────────────────────────────────────────────
 
 class ExecutorMapping(models.Model):
     """
     ربط المسمى الوظيفي (executor_norm) بمستخدم حقيقي.
-
     بعد الربط، تُحدَّث executor_user في كل الإجراءات المرتبطة
     بهذا المسمى تلقائياً عبر apply_mapping().
     """
@@ -174,7 +195,7 @@ class ExecutorMapping(models.Model):
     executor_norm = models.CharField(max_length=100, verbose_name="المسمى الوظيفي", db_index=True)
     user          = models.ForeignKey(
         CustomUser, on_delete=models.SET_NULL, null=True, blank=True,
-        related_name="executor_mappings", verbose_name="الموظف"
+        related_name="executor_mappings", verbose_name="الموظف",
     )
     academic_year = models.CharField(max_length=9, default="2025-2026")
     created_at    = models.DateTimeField(auto_now_add=True)
@@ -207,12 +228,69 @@ class ExecutorMapping(models.Model):
         ).update(executor_user=self.user)
 
 
-# ─────────────────────────────────────────────
-# 3. لجنة تنفيذ الخطة التشغيلية
-# ─────────────────────────────────────────────
+# ─────────────────────────────────────────────────────────────
+# 3. اللجنة الموحّدة (تنفيذية + مراجعة ذاتية) — الإصلاح #2
+# ─────────────────────────────────────────────────────────────
+
+class CommitteeManager(models.Manager):
+    """Manager يُوفّر استعلامات جاهزة على لجان الجودة"""
+
+    def executor_committee(self, school, year="2025-2026"):
+        """أعضاء لجنة منفذي الخطة التشغيلية"""
+        return self.filter(
+            school=school,
+            academic_year=year,
+            committee_type=QualityCommitteeMember.EXECUTOR,
+            is_active=True,
+        ).select_related("user", "domain")
+
+    def review_committee(self, school, year="2025-2026"):
+        """أعضاء لجنة المراجعة الذاتية"""
+        return self.filter(
+            school=school,
+            academic_year=year,
+            committee_type=QualityCommitteeMember.REVIEW,
+            is_active=True,
+        ).select_related("user", "domain")
+
+    def search(self, school, year, name=None, role=None, domain=None,
+               committee_type=None):
+        """بحث متقدم عبر أعضاء اللجان"""
+        qs = self.filter(school=school, academic_year=year, is_active=True)
+        if name:
+            qs = qs.filter(
+                Q(user__full_name__icontains=name) |
+                Q(job_title__icontains=name)
+            )
+        if role:
+            qs = qs.filter(responsibility=role)
+        if domain:
+            qs = qs.filter(domain=domain)
+        if committee_type:
+            qs = qs.filter(committee_type=committee_type)
+        return qs.select_related("user", "domain")
+
 
 class QualityCommitteeMember(models.Model):
-    """عضو في لجنة المراجعة الذاتية / تنفيذ الخطة التشغيلية"""
+    """
+    عضو لجنة الجودة — يغطّي كلا اللجنتين:
+      - EXECUTOR : لجنة منفذي الخطة التشغيلية
+      - REVIEW   : لجنة المراجعة الذاتية
+
+    الإصلاح #2: دمج OperationalPlanExecutorCommittee هنا مع إضافة:
+      - committee_type  : نوع اللجنة
+      - can_execute / can_review / can_report : صلاحيات على مستوى الفرد
+    """
+
+    # ── ثوابت نوع اللجنة ──
+    EXECUTOR = "executor"
+    REVIEW   = "review"
+
+    COMMITTEE_TYPE = [
+        (EXECUTOR, "لجنة منفذي الخطة التشغيلية"),
+        (REVIEW,   "لجنة المراجعة الذاتية"),
+    ]
+
     RESPONSIBILITY = [
         ("رئيس اللجنة",      "رئيس اللجنة"),
         ("نائب رئيس اللجنة", "نائب رئيس اللجنة"),
@@ -224,22 +302,52 @@ class QualityCommitteeMember(models.Model):
     school         = models.ForeignKey(School, on_delete=models.CASCADE, related_name="quality_members")
     user           = models.ForeignKey(
         CustomUser, on_delete=models.CASCADE, related_name="quality_memberships",
-        null=True, blank=True
+        null=True, blank=True,
     )
     job_title      = models.CharField(max_length=100, verbose_name="المسمى الوظيفي")
     responsibility = models.CharField(max_length=30, choices=RESPONSIBILITY, verbose_name="المسؤولية")
+    committee_type = models.CharField(
+        max_length=10, choices=COMMITTEE_TYPE, default=REVIEW,
+        verbose_name="نوع اللجنة", db_index=True,
+    )
     domain         = models.ForeignKey(
         OperationalDomain, on_delete=models.SET_NULL, null=True, blank=True,
-        related_name="committee_members", verbose_name="المجال المسؤول عنه"
+        related_name="committee_members", verbose_name="المجال المسؤول عنه",
     )
     academic_year  = models.CharField(max_length=9, default="2025-2026")
     is_active      = models.BooleanField(default=True)
 
+    # صلاحيات على مستوى الفرد (كانت على مستوى اللجنة كلها سابقاً)
+    can_execute = models.BooleanField(default=True,  verbose_name="صلاحية تنفيذ إجراء")
+    can_review  = models.BooleanField(default=True,  verbose_name="صلاحية مراجعة إجراء")
+    can_report  = models.BooleanField(default=True,  verbose_name="صلاحية رفع تقرير")
+
+    objects = CommitteeManager()
+
     class Meta:
         verbose_name        = "عضو لجنة جودة"
         verbose_name_plural = "أعضاء لجنة الجودة"
-        ordering            = ["responsibility", "job_title"]
+        ordering            = ["committee_type", "responsibility", "job_title"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "academic_year", "user", "committee_type"],
+                name="unique_member_per_committee_year",
+            )
+        ]
 
     def __str__(self):
         name = self.user.full_name if self.user else self.job_title
-        return f"{name} — {self.responsibility}"
+        committee_label = dict(self.COMMITTEE_TYPE).get(self.committee_type, "")
+        return f"{name} — {self.responsibility} [{committee_label}]"
+
+    def has_permission(self, perm: str) -> bool:
+        """تحقق من صلاحية فردية"""
+        return {
+            "execute": self.can_execute,
+            "review":  self.can_review,
+            "report":  self.can_report,
+        }.get(perm, False)
+
+    @property
+    def display_name(self) -> str:
+        return self.user.full_name if self.user else self.job_title
