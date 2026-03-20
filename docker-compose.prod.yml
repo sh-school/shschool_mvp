@@ -122,6 +122,28 @@ services:
     networks:
       - internal
 
+  # ── Backup — نسخ احتياطي يومي 2:00 ص ───────────────────────
+  backup:
+    image: postgres:16-alpine
+    restart: always
+    env_file: .env
+    environment:
+      PGPASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ./backups:/backups
+      - ./backup.sh:/backup.sh:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    # cron يومي الساعة 2:00 ص
+    command: >
+      sh -c "
+        echo '0 2 * * * sh /backup.sh >> /var/log/backup.log 2>&1' | crontab - &&
+        crond -f -l 8
+      "
+    networks:
+      - internal
+
   # ── Nginx ────────────────────────────────────────────────────
   nginx:
     image: nginx:alpine
