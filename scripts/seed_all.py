@@ -11,7 +11,10 @@ seed_all.py — حقن كامل لجميع البيانات الحقيقية
 أو:
     python manage.py shell < scripts/seed_all.py
 """
-import os, sys, time
+
+import os
+import sys
+import time
 from pathlib import Path
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "shschool.settings.development")
@@ -22,6 +25,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 import django
+
 django.setup()
 
 # ── التحقق من وجود ملفات البيانات ──────────────────────────
@@ -52,7 +56,7 @@ for f in REQUIRED_FILES:
         missing.append(f)
 
 if missing:
-    print(f"\n⛔ يرجى إضافة الملفات الناقصة في مجلد data/")
+    print("\n⛔ يرجى إضافة الملفات الناقصة في مجلد data/")
     sys.exit(1)
 
 print("\n" + "-" * 60)
@@ -67,6 +71,7 @@ print("═" * 60)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from real_seed import run as run_real_seed
+
 run_real_seed()
 
 # ── المرحلة 2: الخطة التشغيلية + لجنة الجودة ──────────────
@@ -75,12 +80,13 @@ print("📋 المرحلة 2: الخطة التشغيلية + لجنة المر�
 print("═" * 60)
 
 from seed_quality import run as run_quality
+
 run_quality()
 
 # ── ملخص نهائي ──────────────────────────────────────────────
 elapsed = round(time.time() - start, 1)
 
-from core.models import CustomUser, ClassGroup, StudentEnrollment, School
+from core.models import ClassGroup, CustomUser, School, StudentEnrollment
 from quality.models import OperationalProcedure, QualityCommitteeMember
 
 school = School.objects.get(code="SHH")
@@ -91,9 +97,13 @@ print(f"   الوقت المستغرق: {elapsed} ثانية")
 print("═" * 60)
 print(f"  👤 المستخدمون:           {CustomUser.objects.count()}")
 print(f"  🏫 الفصول الدراسية:      {ClassGroup.objects.filter(school=school).count()}")
-print(f"  📝 تسجيلات الطلاب:       {StudentEnrollment.objects.filter(class_group__school=school).count()}")
+print(
+    f"  📝 تسجيلات الطلاب:       {StudentEnrollment.objects.filter(class_group__school=school).count()}"
+)
 print(f"  📋 الإجراءات التشغيلية:  {OperationalProcedure.objects.filter(school=school).count()}")
-print(f"  🏛️  لجنة الجودة:          {QualityCommitteeMember.objects.filter(school=school).count()} عضو")
+print(
+    f"  🏛️  لجنة الجودة:          {QualityCommitteeMember.objects.filter(school=school).count()} عضو"
+)
 print("═" * 60)
 print("\n── بيانات الدخول ─────────────────────────────────────")
 print("  المدير:      29000000009    /  school@2026")
