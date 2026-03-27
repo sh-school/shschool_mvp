@@ -1,0 +1,41 @@
+School: مدرسة الشحانية الإعدادية الثانوية للبنين (SHH001)
+============================================================
+  CREATED: الرياضيات (math) -> head: موظّف-171
+  CREATED: اللغة العربية (arabic) -> head: موظّف-173
+  CREATED: اللغة الإنجليزية (english) -> head: موظّف-067
+  CREATED: الدراسات الاجتماعية (social) -> head: موظّف-037
+  CREATED: التربية الإسلامية (islamic) -> head: موظّف-136
+  CREATED: التربية البدنية (pe) -> head: موظّف-042
+  CREATED: العلوم (science) -> head: موظّف-076
+  CREATED: الأحياء (biology) -> head: موظّف-023
+  CREATED: التكنولوجيا (tech) -> head: موظّف-145
+  CREATED: الفنون البصرية (art) -> head: موظّف-216
+  CREATED: الكيمياء (chemistry) -> head: موظّف-107
+  CREATED: الفيزياء (physics) -> head: موظّف-049
+  CREATED: المهارات الحياتية والمهنية (life_skills) -> head: -- no coordinator --
+
+Departments: 13 created, 0 existed
+============================================================
+
+Memberships linked: 74
+Already linked (skipped): 0
+Not found: 0
+============================================================
+
+--- VERIFICATION ---
+  الرياضيات (math): 10 members -> موظّف-171
+  اللغة العربية (arabic): 10 members -> موظّف-173
+  اللغة الإنجليزية (english): 9 members -> موظّف-067
+  الدراسات الاجتماعية (social): 9 members -> موظّف-037
+  التربية الإسلامية (islamic): 8 members -> موظّف-136
+  التربية البدنية (pe): 5 members -> موظّف-042
+  العلوم (science): 5 members -> موظّف-076
+  الأحياء (biology): 4 members -> موظّف-023
+  التكنولوجيا (tech): 4 members -> موظّف-145
+  الفنون البصرية (art): 3 members -> موظّف-216
+  الكيمياء (chemistry): 3 members -> موظّف-107
+  الفيزياء (physics): 2 members -> موظّف-049
+  المهارات الحياتية والمهنية (life_skills): 2 members -> -- no coordinator --
+
+Total linked to FK: 74 / 74
+DONE!
