@@ -2,10 +2,10 @@
 يستكمل سجلّاً مؤقّتاً ببيانات صاحبه الحقيقية.
 
     python manage.py complete_staff_record \\
-        --placeholder "موظّف-045" \\
-        --name "موظّف-046" \\
-        --national-id 29000000007 \\
-        --employee-number 000000 \\
+        --placeholder "فلان" \\
+        --name "فلان بن فلان" \\
+        --national-id 29000000009 \\
+        --employee-number 700009 \\
         --apply
 
 `create_placeholder_staff` يفتح سجلّاً بالاسم المختصر ورقمٍ مؤقّتٍ ظاهر
