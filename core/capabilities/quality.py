@@ -18,6 +18,12 @@ def _is_followed_staff(user: Any) -> bool:
         "student_affairs_coordinator",
         "it_technician",
         "student_observer",
+        "activities_coordinator",
+        "librarian",
+        "e_projects_coordinator",
+        "lab_technician",
+        "coordinator",
+        "academic_advisor",
     }
 
 
@@ -41,9 +47,21 @@ def quality_capabilities(shared: Shared) -> list[Capability]:
             basis="قرارُ المالك: استمارة 19 للمدير والنائب الإداريّ (W-20261125-003)",
         ),
         _cap(
+            "quality.academic_followup",
+            "متابعةُ الأداء الأكاديميّ (إنشاءٌ وتعديل)",
+            P.ACADEMIC_FOLLOWUP_MANAGE,
+            basis="قرارُ المالك: الأكاديميّةُ للمدير والنائب الأكاديميّ (W-20261128-009)",
+        ),
+        _cap(
+            "quality.followup_manage",
+            "بوّابةُ إدارة المتابعات (ثمّ تُقصر على قسم الاستمارة)",
+            P.SUPERVISOR_FOLLOWUP_MANAGE | P.ACADEMIC_FOLLOWUP_MANAGE,
+            basis="W-20261128-009: حارسُ شاشات الإنشاء والتعديل والإرسال والحذف",
+        ),
+        _cap(
             "quality.supervisor_followup_view",
-            "قراءةُ متابعات الأداء الإداريّ",
-            P.SUPERVISOR_FOLLOWUP_MANAGE,
+            "قراءةُ متابعات الأداء الإداريّ والأكاديميّ",
+            P.SUPERVISOR_FOLLOWUP_MANAGE | P.ACADEMIC_FOLLOWUP_MANAGE,
             scope="الموظّفُ المُتابَع يقرأ متابعاته المحفوظة وحدَها",
             basis="قرارُ المالك: استمارة 19 (W-20261125-003)",
             grant=_is_followed_staff,

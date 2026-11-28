@@ -5,7 +5,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from .supervisor_followup_academic import ACADEMIC_FORMS
+from .supervisor_followup_definition import FollowUpForm
 
 INDICATORS: tuple[tuple[int, str], ...] = (
     (1, "حصر الغياب اليومي للطلاب وتوثيقه وإدخاله إلكترونيًا على نظام الغياب"),
@@ -238,24 +239,6 @@ RATINGS: list[tuple[str, str]] = [
 ]
 
 
-@dataclass(frozen=True)
-class FollowUpForm:
-    """استمارةٌ واحدة: رقمُها ودورُ موظّفها ونصوصُها التي تختلف بين الأوراق."""
-
-    code: str
-    role: str
-    title: str  # عنوانُ الورقة
-    staff_noun: str  # «المشرف الإداري» — خانةُ الاسم ورؤوسُ الجداول
-    short_noun: str  # «المشرف» — في العبارات القصيرة
-    plural: str  # عنوانُ بطاقة قائمة الموظفين
-    indicators: tuple[tuple[int, str], ...]
-    notes_header: str = "الملاحظات"
-    improvements_title: str = "جوانب تحتاج إلى تحسين"
-    has_evidence: bool = False  # القرائنُ الآليّةُ لنموذج 19 وحدَه
-    who_first: bool = False  # صفُّ الاسم قبل التوصيات السابقة (نماذج 7 و12 و13)
-    compact: bool = False  # ورقةٌ طويلة: حشوٌ أضيقُ لصفحة A4 واحدة (7 و13 و14 و16)
-
-
 DEFAULT_CODE = "19"
 
 FORMS: dict[str, FollowUpForm] = {
@@ -346,6 +329,7 @@ FORMS: dict[str, FollowUpForm] = {
             indicators=STUDENT_OBSERVER_INDICATORS,
             compact=True,
         ),
+        *ACADEMIC_FORMS,
     )
 }
 

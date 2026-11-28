@@ -1,0 +1,22 @@
+{# المعلوماتُ الأساسيّة: الاسمُ واليومُ والتاريخ، و«القسم» و«نوع المتابعة» حيث في الورقة. #}
+<table id="info" data-gap>
+  <colgroup><col><col><col><col><col></colgroup>
+  <tbody>
+    {% if form.info_title %}<tr><th scope="colgroup" colspan="5">{{ form.info_title }}</th></tr>{% endif %}
+    <tr>
+      <th scope="row">اسم {{ form.staff_noun }}</th>
+      {% if form.has_department %}<td data-mid colspan="2">{{ followup.supervisor.full_name }}</td><th scope="row">القسم</th><td data-mid>{{ department }}</td>{% else %}<td data-mid colspan="4">{{ followup.supervisor.full_name }}</td>{% endif %}
+    </tr>
+    <tr>
+      <th scope="row">اليوم</th><td data-mid colspan="2">{{ followup.follow_date|date:"l" }}</td>
+      <th scope="row">التاريخ</th><td data-mid>{{ followup.follow_date|date:"Y/m/d" }}</td>
+    </tr>
+    {% if form.has_follow_type %}
+    <tr>
+      <th scope="row">نوع المتابعة</th>
+      <th scope="row" data-light>ميدانية</th><td data-mid>{% if followup.follow_type == "field" %}{% include "quality/_pdf_tick.html" %}{% endif %}</td>
+      <th scope="row" data-light>{{ form.remote_label }}</th><td data-mid>{% if followup.follow_type == "remote" %}{% include "quality/_pdf_tick.html" %}{% endif %}</td>
+    </tr>
+    {% endif %}
+  </tbody>
+</table>

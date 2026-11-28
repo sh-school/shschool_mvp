@@ -1,6 +1,7 @@
-"""شاشاتُ متابعة الأداء الإداريّ (النماذج 19 و10 و11) — القراءةُ في selectors والكتابةُ في services.
+"""شاشاتُ متابعة الأداء الإداريّ والأكاديميّ — القراءةُ في selectors والكتابةُ في services.
 
-المديرُ والنائبُ الإداريّ يُنشئان ويعدّلان؛ والموظّفُ المُتابَعُ يقرأ متابعاته المحفوظةَ وحدَها؛ وغيرُهم 403.
+المديرُ ونائبُ القسم يُنشئان ويعدّلان، والحصرُ بحسب الاستمارة في كلّ شاشة؛ والموظّفُ المُتابَعُ يقرأ
+متابعاته وحدَها؛ وغيرُهم 403.
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from django.views.decorators.http import require_POST
 
 from core.audit_export import log_export
 from core.audit_repr import masked_repr
-from core.capabilities import capability_required, has_capability
+from core.capabilities import capability_required
 from core.exports import messages as export_messages
 from core.exports.services import error_response, respond_export
 from core.models import CustomUser
@@ -36,7 +37,8 @@ from .supervisor_followup_models import SupervisorFollowUp
 logger = logging.getLogger(__name__)
 
 VIEW = "quality.supervisor_followup_view"
-MANAGE = "quality.supervisor_followup"
+# بوّابةُ الإدارة لأيّ قسم، ثمّ `selectors.require_manage` تقصرها على استمارات قسمه.
+MANAGE = "quality.followup_manage"
 
 
 def locked_response(request: HttpRequest) -> HttpResponse:
@@ -71,14 +73,7 @@ def _form_context(
     items = selectors.review_items(school, followup, previous)
     detail = selectors.detail_context(school, followup) if followup else None
     if data is None:
-        data = services.FormData(follow_date=day.isoformat())
-        if followup and detail:
-            data.strengths, data.improvements = followup.strengths, followup.improvements
-            data.scores = {n: (s.rating, s.note) for n, s in detail["scores"].items()}
-            data.recommendations = [(str(r.pk), r.text) for r in detail["recommendations"]]
-            data.reviews = {
-                str(r.pk): (r.status, r.note) for r in items if r.reviewed_in_id == followup.pk
-            }
+        data = services.stored_data(day, followup, detail, items)
     # مفتاحُ المسودة المحلّيّة: معرّفاتٌ بلا أسماء؛ و`version` يُسقط مسودةً أقدمَ من المحفوظ.
     new_key = _new_key(request, form.code, supervisor.pk)
     edit_key = f"supervisor-followup:{request.user.pk}:{pk}"
@@ -90,8 +85,10 @@ def _form_context(
         if form.has_evidence
         else {}
     )
+    cells = selectors.group_cells(form)
     return {
         "pk": pk,
+        "department": selectors.department_name(school, supervisor, form),
         "form": form,
         "followup": followup,
         "supervisor": supervisor,
@@ -100,7 +97,7 @@ def _form_context(
         "summary": summary,
         "reviews": [(r, *data.reviews.get(str(r.pk), ("pending", ""))) for r in items],
         "rows": [
-            (n, text, *data.scores.get(n, ("", "")), evidence.get(n, ""))
+            (n, text, *data.scores.get(n, ("", "")), evidence.get(n, ""), cells.get(n))
             for n, text in form.indicators
         ],
         "ratings": RATINGS,
@@ -114,9 +111,9 @@ def _form_context(
 @login_required
 @capability_required(VIEW)
 def supervisor_followup_list(request: HttpRequest) -> HttpResponse:
-    own: Any = None if has_capability(request.user, MANAGE) else request.user
     school = request.school  # type: ignore[attr-defined]
-    context = selectors.list_context(school, own=own, code=request.GET.get("form", ""))
+    user: Any = request.user
+    context = selectors.list_context(school, user=user, code=request.GET.get("form", ""))
     return render(request, "quality/supervisor_followup_list.html", context)
 
 
@@ -124,7 +121,9 @@ def supervisor_followup_list(request: HttpRequest) -> HttpResponse:
 @capability_required(MANAGE)
 def supervisor_followup_new(request: HttpRequest, supervisor_id: uuid.UUID) -> HttpResponse:
     school = request.school  # type: ignore[attr-defined]
-    code = selectors.get_form(request.GET.get("form", "")).code
+    form = selectors.get_form(request.GET.get("form", ""))
+    selectors.require_manage(request.user, form)
+    code = form.code
     supervisor = selectors.supervisors(school, code).filter(pk=supervisor_id).first()
     if supervisor is None:
         raise Http404
@@ -142,6 +141,7 @@ def supervisor_followup_edit(request: HttpRequest, pk: uuid.UUID) -> HttpRespons
     school = request.school  # type: ignore[attr-defined]
     if request.method != "POST":
         followup = selectors.get_follow_up(school, pk)
+        selectors.require_manage(request.user, followup.form)
         if followup.is_locked:
             return locked_response(request)
         context = _form_context(request, pk, followup.supervisor, followup)
@@ -149,6 +149,8 @@ def supervisor_followup_edit(request: HttpRequest, pk: uuid.UUID) -> HttpRespons
     data = services.parse_post(request.POST)
     final = request.POST.get("action") == "save"
     code = request.POST.get("form_code", "")
+    target = selectors.target_form(school, pk, code)
+    selectors.require_manage(request.user, target)
     try:
         followup = services.save_follow_up(
             school,
@@ -182,9 +184,10 @@ def supervisor_followup_edit(request: HttpRequest, pk: uuid.UUID) -> HttpRespons
 def supervisor_followup_detail(request: HttpRequest, pk: uuid.UUID) -> HttpResponse:
     school = request.school  # type: ignore[attr-defined]
     followup = selectors.readable_follow_up(school, request.user, pk)
-    manage = has_capability(request.user, MANAGE)
+    manage = selectors.can_manage_form(request.user, followup.form)
     context = selectors.detail_context(school, followup)
     scores = context.pop("scores")
+    cells = selectors.group_cells(followup.form)
     evidence = (
         selectors.indicator_evidence(
             school, followup.supervisor, followup.period_start, followup.period_end
@@ -197,7 +200,11 @@ def supervisor_followup_detail(request: HttpRequest, pk: uuid.UUID) -> HttpRespo
         form=followup.form,
         can_manage=manage,
         can_acknowledge=followup.status == "sent" and followup.supervisor_id == request.user.pk,
-        rows=[(n, t, scores.get(n), evidence.get(n, "")) for n, t in followup.form.indicators],
+        rows=[
+            (n, t, scores.get(n), evidence.get(n, ""), cells.get(n))
+            for n, t in followup.form.indicators
+        ],
+        department=selectors.department_name(school, followup.supervisor, followup.form),
         draft_clear=(
             f"supervisor-followup:{request.user.pk}:{pk} "
             f"{_new_key(request, followup.form_code, followup.supervisor_id)}"
@@ -246,7 +253,7 @@ def supervisor_followup_pdf_view(request: HttpRequest, pk: uuid.UUID) -> HttpRes
     context = {
         "followup": followup,
         "form": followup.form,
-        "can_manage": has_capability(request.user, MANAGE),
+        "can_manage": selectors.can_manage_form(request.user, followup.form),
     }
     return render(request, "quality/supervisor_followup_pdf_view.html", context)
 
@@ -256,6 +263,7 @@ def supervisor_followup_pdf_view(request: HttpRequest, pk: uuid.UUID) -> HttpRes
 @require_POST
 def supervisor_followup_delete(request: HttpRequest, pk: uuid.UUID) -> HttpResponse:
     followup = selectors.get_follow_up(request.school, pk)  # type: ignore[attr-defined]
+    selectors.require_manage(request.user, followup.form)
     try:
         services.delete_follow_up(followup, request)
     except services.FollowUpLocked:

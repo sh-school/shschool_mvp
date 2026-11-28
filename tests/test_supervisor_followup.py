@@ -234,10 +234,16 @@ def test_supervisor_reads_only_own_saved_follow_ups(client_as, school, principal
     assert client.post(reverse("supervisor_followup_delete", args=[mine])).status_code == 403
 
 
-@pytest.mark.parametrize("role", ["vice_academic", "teacher", "coordinator", "nurse"])
-def test_other_roles_get_403(client_as, school, supervisor, role):
+@pytest.mark.parametrize(
+    "role,listing",
+    # النائبُ الأكاديميّ يرى قائمةَ قسمه، والمنسّقُ متابعاتِه وحدَها (نموذج 40)؛ ولا يصل أحدٌ للإداريّة.
+    [("vice_academic", 200), ("teacher", 403), ("coordinator", 200), ("nurse", 403)],
+)
+def test_other_roles_get_403(client_as, school, supervisor, role, listing):
     client = client_as(_member(school, role, "مستخدم آخر"))
-    assert client.get(reverse("supervisor_followup_list")).status_code == 403
+    response = client.get(reverse("supervisor_followup_list"))
+    assert response.status_code == listing
+    assert listing == 403 or supervisor.full_name not in response.content.decode()
     assert client.get(reverse("supervisor_followup_new", args=[supervisor.pk])).status_code == 403
     assert _post(client, uuid.uuid4(), supervisor).status_code == 403
 
@@ -282,7 +288,8 @@ def test_the_menu_link_is_offered_by_can_open(school, vice, principal_user, supe
 
     for user in (vice, principal_user, supervisor):
         assert can_open(user, "supervisor_followup_list")
-    other = _member(school, "vice_academic", "نائب أكاديمي")
+    assert can_open(_member(school, "vice_academic", "نائب أكاديمي"), "supervisor_followup_list")
+    other = _member(school, "teacher", "معلم")
     assert not can_open(other, "supervisor_followup_list")
 
 
