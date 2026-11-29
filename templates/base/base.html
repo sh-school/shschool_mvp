@@ -1,5 +1,5 @@
 {% load privacy brand_tags icons %}
-{% load navigation assets %}
+{% load navigation assets monthly_report %}
 {% load ux_survey_tags %}
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -970,6 +970,9 @@ is_staff/is_developer/is_leadership) فتُظهر لكلٍّ ما يملكه ه�
   <a href="{% url 'parent_report_batches' %}" role="menuitem" aria-label="تقارير أولياء الأمور — روابط التقارير الشهرية">
     {% icon "document" %} تقارير أولياء الأمور
   </a>
+  <a href="{% url 'monthly_report_settings' %}" role="menuitem" aria-label="مسؤول التقرير الشهري — منح الصلاحية">
+    {% icon "security" %} مسؤول التقرير الشهري
+  </a>
   <a href="{% url 'docs_viewer:index' %}" role="menuitem" aria-label="عارض الوثائق — ملفّات md في المشروع">
     {% icon "document" %} عارضُ الوثائق
   </a>
@@ -979,6 +982,9 @@ is_staff/is_developer/is_leadership) فتُظهر لكلٍّ ما يملكه ه�
   {% if is_leadership %}
   <div class="sd-section">
   <div class="sd-label">الأمان والصلاحيات</div>
+  {% if request.user|can_grant_monthly_report %}
+  <a href="{% url 'monthly_report_settings' %}">{% icon "security" %} مسؤول التقرير الشهري</a>
+  {% endif %}
   {% if request.user|can_open:"permission_audit_log" %}
   <a href="{% url 'permission_audit_log' %}">{% icon "security" %} سجل تغييرات الصلاحيات</a>
   {% endif %}

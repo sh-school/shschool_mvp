@@ -55,6 +55,26 @@ GUARDED_INSIDE = {
         ),
         "developer_only — superuser أو مجموعة developers (تقاريرُ أولياء الأمور، W-20261129-001)",
     ),
+    **dict.fromkeys(
+        (
+            "monthly-report/manage/",
+            "monthly-report/<uuid:cycle_id>/close/",
+            "monthly-report/<uuid:cycle_id>/reopen/",
+            "monthly-report/<uuid:cycle_id>/remind/",
+        ),
+        "`is_officer` — منحُ «مسؤول التقرير الشهري» أو المطوّر، وغيرُه 403 (W-20261129-003)",
+    ),
+    "monthly-report/settings/": "`can_grant_officer` — مانحو القدرات المفوَّضة وحدَهم، وغيرُهم 403",
+    "monthly-report/<uuid:cycle_id>/progress/": "`is_officer`، أو المنسّقُ لمعلّمي قسمه قراءةً، وغيرُهما 403",
+    "monthly-report/": "أحمالُ المستخدم نفسِه من الإسناد وحدَها",
+    **dict.fromkeys(
+        (
+            "monthly-report/sheet/<uuid:class_id>/<uuid:subject_id>/",
+            "monthly-report/sheet/<uuid:class_id>/<uuid:subject_id>/save/",
+            "monthly-report/sheet/<uuid:class_id>/<uuid:subject_id>/fill/",
+        ),
+        "`own_load_or_404` — إسنادُ المستخدم نفسِه في دورةٍ مفتوحة، وإلا 404/403",
+    ),
     "academic/assignments/row/<uuid:assignment_id>/periods/": "_guard() — قدرةُ الإدخال/المراجعة/الاعتماد، ونطاقُ قسم المنسّق",
     "academic/assignments/row/<uuid:assignment_id>/double/": "_guard() — قدرةُ الإدخال/المراجعة/الاعتماد، ونطاقُ قسم المنسّق",
     "academic/assignments/row/<uuid:assignment_id>/parallel/": "_guard() — قدرةُ الإدخال/المراجعة/الاعتماد، ونطاقُ قسم المنسّق",

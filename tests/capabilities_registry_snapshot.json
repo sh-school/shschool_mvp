@@ -1833,6 +1833,17 @@
   "not_inherited_by": []
  },
  {
+  "key": "monthly_report.manage",
+  "label": "مسؤولُ التقرير الشهري",
+  "roles": [
+   "platform_developer"
+  ],
+  "scope": "كلُّ الصفوف والمواد لهذا التقرير وحده",
+  "basis": "قرارُ المالك (W-20261129-003): تُمنح لمستخدمٍ من شاشة الإعدادات",
+  "grant": "_delegated.<locals>.check[monthly_report.manage]",
+  "not_inherited_by": []
+ },
+ {
   "key": "wings.floors",
   "label": "شاشةُ الأجنحة والطوابق",
   "roles": [

@@ -1,5 +1,5 @@
 {% extends "base/base.html" %}
-{% load static ui %}
+{% load static ui monthly_report %}
 {% block main_class %}{% page_layout "dashboard" %}{% endblock %}
 {% block title %}لوحة التحكم — {{ current_school.name|default:"المدرسة" }}{% endblock %}
 
@@ -13,6 +13,7 @@
 كلٌّ منها بإطارٍ وبطاقاتٍ مختلفة. والأسماءُ هنا قائمةٌ مغلقة: الدورُ الذي لا
 قالبَ له يرى «other» لا خطأً.
 {% endcomment %}
+{% if view_type != "student" %}{% monthly_report_card %}{% endif %}
 {% if view_type == "director" %}{% include "dashboard/roles/director.html" %}
 {% elif view_type == "teacher" or view_type == "coordinator" %}{% include "dashboard/roles/teacher.html" %}
 {% elif view_type == "student" %}{% include "dashboard/roles/student.html" %}

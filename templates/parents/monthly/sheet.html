@@ -1,0 +1,75 @@
+{% extends "base/base.html" %}
+{% load ui static %}
+
+{% block title %}رصد التقرير الشهري{% endblock %}
+{% block main_class %}{% page_layout "list" %}{% endblock %}
+{% block breadcrumbs %}{% include "components/breadcrumbs.html" with current="رصد التقرير الشهري" %}{% endblock %}
+
+{% block content %}
+<div class="exec-dash">
+  {% page_header title subtitle=cycle.period_line icon="edit_record" %}
+    <a href="{% url 'monthly_report_mine' %}" class="btn-secondary btn-sm">شعبي وموادي</a>
+  {% endpage_header %}
+
+  {% section_card "تعبئة الجميع" icon="checklist" %}
+    <form method="post" action="{% url 'monthly_report_fill' load.class_group.pk load.subject.pk %}" id="mr-fill">
+      {% csrf_token %}
+      <label class="form-label" for="fill-academic">الأكاديمي</label>
+      <select class="form-select" name="academic" id="fill-academic">
+        <option value="">—</option>
+        {% for value, label in academic_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select>
+      <label class="form-label" for="fill-behavior">السلوكي</label>
+      <select class="form-select" name="behavior" id="fill-behavior">
+        <option value="">—</option>
+        {% for value, label in behavior_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select>
+      <label><input type="checkbox" name="overwrite" value="1"> استبدال ما أُدخل أيضًا</label>
+      <button type="submit" class="btn-secondary btn-sm">تعبئة</button>
+    </form>
+  {% endsection_card %}
+
+  <p id="mr-status" role="status" aria-live="polite">يُحفظ كل تغيير تلقائيًا.</p>
+
+  {% section_card "الطلبة" meta=rows|length icon="checklist" flush=True empty="لا طلبة في الشعبة" %}{% if rows %}
+    <div class="table-wrap table-wrap-scroll" id="mr-sheet" data-save-url="{% url 'monthly_report_save' load.class_group.pk load.subject.pk %}">
+    <table class="mr-table">
+      <thead>
+        <tr><th scope="col">الطالب</th><th scope="col">الأكاديمي</th><th scope="col">السلوكي</th><th scope="col">ملاحظات</th></tr>
+      </thead>
+      <tbody>
+        {% for student, entry in rows %}
+        <tr data-student="{{ student.pk }}">
+          <th scope="row">{{ student.full_name }}</th>
+          <td data-label="الأكاديمي">
+            <select class="form-select" name="academic" aria-label="الأكاديمي: {{ student.full_name }}">
+              <option value="">—</option>
+              {% for value, label in academic_choices %}<option value="{{ value }}"{% if entry.academic == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+          </td>
+          <td data-label="السلوكي">
+            <select class="form-select" name="behavior" aria-label="السلوكي: {{ student.full_name }}">
+              <option value="">—</option>
+              {% for value, label in behavior_choices %}<option value="{{ value }}"{% if entry.behavior == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+          </td>
+          <td data-label="ملاحظات">
+            <details>
+              <summary>ملاحظات</summary>
+              {% for value, label in note_choices %}
+              <label><input type="checkbox" name="notes" value="{{ value }}"{% if value in entry.notes %} checked{% endif %}> {{ label }}</label>
+              {% endfor %}
+            </details>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  {% endif %}{% endsection_card %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/monthly_report.js' %}" defer></script>
+{% endblock %}

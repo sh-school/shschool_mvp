@@ -1,0 +1,17 @@
+{% extends "base/base.html" %}
+{% load ui %}
+
+{% block title %}التقرير الشهري{% endblock %}
+{% block main_class %}{% page_layout "list" %}{% endblock %}
+{% block breadcrumbs %}{% include "components/breadcrumbs.html" with current="التقرير الشهري" %}{% endblock %}
+
+{% block content %}
+<div class="exec-dash">
+  {% page_header "التقرير الشهري" subtitle=cycle.period_line|default:"لا توجد دورة مفتوحة" icon="document" %}{% endpage_header %}
+  {% if loads %}
+    {% section_card "شعبي وموادي" icon="checklist" flush=True %}{% include "parents/monthly/_loads.html" %}{% endsection_card %}
+  {% else %}
+    {% empty_state "لا يوجد ما يُرصد الآن" %}
+  {% endif %}
+</div>
+{% endblock %}
