@@ -148,6 +148,8 @@ Cloudflare لا في المستودع. فما يُحذف من القاعدة ي�
 | `student_affairs_guardianrequestevent` | سلسلةُ أحداث طلب الوليّ (من فعل ومتى وبأيّ مرحلة) — سجلُّ تدقيقٍ تبعٌ للطلب يُحفظ معه |
 | `student_affairs_admissionapplication` | طلباتُ الالتحاق قبل التسجيل — لا حسابَ للطالب فيها؛ يُحتفَظ بها بقرار 0105/DPO |
 | `student_info_studentnote` | ملاحظاتُ الجهات الخمس |
+| `parents_parentreportbatch` | دفعاتُ تقارير أولياء الأمور (عنوانٌ وتاريخٌ بلا بيانٍ عن طالب) |
+| `parents_parentreportlink` | رابطُ تقرير الطالب وملفُّه: يتوقّف فتحُه بعد 30 يوماً ويُحذف مع محو الطالب؛ لا حذفَ آليّاً للملفّ بعدُ — مدّتُه بقرار 0105/DPO |
 | `core_bookborrowing` | الإعاراتُ — تُطالَب المكتبةُ بها |
 | `core_libraryactivity_participants` | المشاركةُ في أنشطة المكتبة |
 | `core_busroute_students` | تسكينُ الطلبة على الخطوط |
