@@ -34,6 +34,8 @@ SYNC_ONLY_KINDS = frozenset(
         # أثرُ تدقيقٍ لعرض لقطةٍ أو إعادةِ حسابها (لا ملفَّ يُولَّد): بلا ثِقلٍ يستحقّ مهمّةً خلفيّة.
         "operations.absence_report_recompute",
         "operations.absence_report_view",
+        # روابطُ تقارير أولياء الأمور (W-20261129-001): للمطوّر وحدَه ولا يُخزَّن (يحمل هواتفَ ورموزاً)، فلا مهمّةَ خلفيّةً تحفظ ملفَّه.
+        "parents.report_links_xlsx",
         # استمارةُ إذنٍ واحدة (صفحةٌ واحدة) — متزامنةٌ بلا قياس p95 بعدُ.
         "wings.exit_permit_pdf",
         "wings.ministry_pdf",
