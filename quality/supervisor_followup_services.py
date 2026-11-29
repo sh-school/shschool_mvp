@@ -24,6 +24,7 @@ from core.models import AuditLog, CustomUser, School
 from . import supervisor_followup_selectors as selectors
 from .supervisor_followup_indicators import FORMS, RATINGS
 from .supervisor_followup_models import (
+    FOLLOW_TYPES,
     SupervisorFollowUp,
     SupervisorFollowUpRecommendation,
     SupervisorFollowUpScore,
@@ -47,6 +48,7 @@ class FormData:
     follow_date: str = ""
     strengths: str = ""
     improvements: str = ""
+    follow_type: str = ""
     scores: dict[int, tuple[str, str]] = field(default_factory=dict)
     recommendations: list[tuple[str, str]] = field(default_factory=list)
     reviews: dict[str, tuple[str, str]] = field(default_factory=dict)
@@ -78,7 +80,9 @@ def parse_post(post: Any) -> FormData:
             status if status in ("done", "not_done") else "pending",
             post.get(f"review_note_{key}", "").strip(),
         )
+    follow_type = post.get("follow_type", "")
     return FormData(
+        follow_type=follow_type if follow_type in dict(FOLLOW_TYPES) else "",
         follow_date=post.get("follow_date", ""),
         strengths=post.get("strengths", "").strip(),
         improvements=post.get("improvements", "").strip(),
@@ -86,6 +90,24 @@ def parse_post(post: Any) -> FormData:
         recommendations=[(i, t.strip()) for i, t in zip(ids, texts, strict=False)],
         reviews=reviews,
     )
+
+
+def stored_data(
+    day: dt.date,
+    followup: SupervisorFollowUp | None,
+    detail: Mapping[str, Any] | None,
+    items: list[SupervisorFollowUpRecommendation],
+) -> FormData:
+    """ما تُملأ به الاستمارةُ من متابعةٍ محفوظة (أو فارغةً بتاريخ اليوم)."""
+    data = FormData(follow_date=day.isoformat())
+    if followup is None or detail is None:
+        return data
+    data.strengths, data.improvements = followup.strengths, followup.improvements
+    data.follow_type = followup.follow_type
+    data.scores = {n: (s.rating, s.note) for n, s in detail["scores"].items()}
+    data.recommendations = [(str(r.pk), r.text) for r in detail["recommendations"]]
+    data.reviews = {str(r.pk): (r.status, r.note) for r in items if r.reviewed_in_id == followup.pk}
+    return data
 
 
 def _clean_date(value: str) -> dt.date:
@@ -219,15 +241,22 @@ def save_follow_up(
             for name, value in summary.as_fields().items():
                 setattr(followup, name, value)
             followup.follow_date = day
-            followup.strengths = data.strengths
-            followup.improvements = data.improvements
+            # ما ليس في ورقة الاستمارة لا يُحفظ ولو أُرسل.
+            sheet = followup.form
+            followup.strengths = data.strengths if sheet.has_strengths else ""
+            followup.improvements = data.improvements if sheet.has_strengths else ""
+            followup.follow_type = data.follow_type if sheet.has_follow_type else ""
             # المحفوظةُ لا تعود مسودة، والمُرسلةُ لا تعود محفوظة.
             if final and followup.status == "draft":
                 followup.status = "saved"
             followup.updated_by = user
             followup.save()
             numbers = {n for n, _text in followup.form.indicators}
-            scores = {n: value for n, value in data.scores.items() if n in numbers}
+            scores = {
+                n: (rating, note if sheet.has_notes else "")
+                for n, (rating, note) in data.scores.items()
+                if n in numbers
+            }
             _save_scores(followup, scores, user)
             _save_recommendations(followup, data.recommendations, user)
             _save_reviews(followup, previous, data.reviews, user)

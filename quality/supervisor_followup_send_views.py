@@ -23,6 +23,7 @@ from .supervisor_followup_views import MANAGE, VIEW
 @require_POST
 def supervisor_followup_send(request: HttpRequest, pk: uuid.UUID) -> HttpResponse:
     followup = selectors.get_follow_up(request.school, pk)  # type: ignore[attr-defined]
+    selectors.require_manage(request.user, followup.form)
     try:
         sent = services.send_follow_up(followup, request)
     except services.FollowUpError as error:

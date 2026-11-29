@@ -1721,10 +1721,36 @@
   "not_inherited_by": []
  },
  {
-  "key": "quality.supervisor_followup_view",
-  "label": "قراءةُ متابعات الأداء الإداريّ",
+  "key": "quality.academic_followup",
+  "label": "متابعةُ الأداء الأكاديميّ (إنشاءٌ وتعديل)",
   "roles": [
    "principal",
+   "vice_academic"
+  ],
+  "scope": "المدرسة",
+  "basis": "قرارُ المالك: الأكاديميّةُ للمدير والنائب الأكاديميّ (W-20261128-009)",
+  "grant": null,
+  "not_inherited_by": []
+ },
+ {
+  "key": "quality.followup_manage",
+  "label": "بوّابةُ إدارة المتابعات (ثمّ تُقصر على قسم الاستمارة)",
+  "roles": [
+   "principal",
+   "vice_academic",
+   "vice_admin"
+  ],
+  "scope": "المدرسة",
+  "basis": "W-20261128-009: حارسُ شاشات الإنشاء والتعديل والإرسال والحذف",
+  "grant": null,
+  "not_inherited_by": []
+ },
+ {
+  "key": "quality.supervisor_followup_view",
+  "label": "قراءةُ متابعات الأداء الإداريّ والأكاديميّ",
+  "roles": [
+   "principal",
+   "vice_academic",
    "vice_admin"
   ],
   "scope": "الموظّفُ المُتابَع يقرأ متابعاته المحفوظة وحدَها",

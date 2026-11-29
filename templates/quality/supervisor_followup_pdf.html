@@ -13,7 +13,7 @@
 <meta charset="UTF-8">
 <title>{{ form.title }}</title>
 </head>
-<body data-pdf-own-page{% if form.code != "19" %} data-form="{{ form.code }}"{% if form.compact %} data-compact{% endif %}{% endif %}>
+<body data-pdf-own-page{% if form.code != "19" %} data-form="{{ form.code }}"{% if form.compact %} data-compact{% endif %}{% if form.academic %} data-academic{% endif %}{% endif %}>
 
 <div id="head19">
   <div data-ministry>
@@ -41,49 +41,13 @@
 {% if followup.status == "draft" %}<p data-draft>مسودة</p>{% endif %}
 <div data-title>
   <h1>{{ form.title }}</h1>
-  <p>العام الأكاديمي <bdi dir="ltr">{{ year|slice:":4" }} / {{ year|slice:"-4:" }}</bdi></p>
+  {% if form.has_year %}<p>العام الأكاديمي <bdi dir="ltr">{{ year|slice:":4" }} / {{ year|slice:"-4:" }}</bdi></p>{% endif %}
 </div>
 
+{% if form.academic %}{% include "quality/pdf/_supfu_pdf_academic.html" %}{% else %}
 {% if form.who_first %}{% include "quality/_supfu_pdf_who.html" %}{% endif %}
 
-<table id="recs">
-  <colgroup><col><col><col><col><col></colgroup>
-  <thead>
-    <tr><th scope="colgroup" colspan="5">متابعة التوصيات السابقة</th></tr>
-    <tr><th scope="col">م</th><th scope="col">التوصية</th><th scope="col">نفذ</th><th scope="col">لم ينفذ</th><th scope="col">الملاحظات</th></tr>
-  </thead>
-  <tbody>
-    {% for rec, status, note in reviews %}
-    <tr>
-      <td>{{ forloop.counter }}.</td>
-      <td>{{ rec.text|linebreaksbr }}</td>
-      <td data-mid>{% if status == "done" %}{% include "quality/_pdf_tick.html" %}{% endif %}</td>
-      <td data-mid>{% if status == "not_done" %}{% include "quality/_pdf_tick.html" %}{% endif %}</td>
-      <td>{{ note|linebreaksbr }}</td>
-    </tr>
-    {% endfor %}
-    {# صفّان مرقَّمان على الأقلّ كالورقة #}
-    {% if reviews|length < 1 %}<tr><td>1.</td><td></td><td></td><td></td><td></td></tr>{% endif %}
-    {% if reviews|length < 2 %}<tr><td>2.</td><td></td><td></td><td></td><td></td></tr>{% endif %}
-  </tbody>
-</table>
-
-<table id="attendance">
-  <colgroup><col><col><col><col><col></colgroup>
-  <thead>
-    <tr><th scope="colgroup" colspan="5">متابعة الغياب والاستئذان والتأخير الصباحي</th></tr>
-    <tr><th scope="col" data-light>مرضي</th><th scope="col" data-light>عرضي</th><th scope="col" data-light>بلا راتب</th><th scope="col" data-light>الاستئذان</th><th scope="col" data-light>التأخير الصباحي</th></tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td data-mid>{{ followup.sick_days }}</td>
-      <td data-mid>{{ followup.casual_days }}</td>
-      <td data-mid>{{ followup.unpaid_days }}</td>
-      <td data-mid>{{ followup.permit_count }}</td>
-      <td data-mid>{{ followup.late_count }}</td>
-    </tr>
-  </tbody>
-</table>
+{% include "quality/pdf/_supfu_pdf_previous.html" %}
 
 {% if not form.who_first %}{% include "quality/_supfu_pdf_who.html" %}{% endif %}
 
@@ -132,6 +96,7 @@
     </tr>
   </tbody>
 </table>
+{% endif %}
 </div>
 </body>
 </html>

@@ -741,21 +741,24 @@ m-student-affairs، m-student-info) تُرسَم في DOM بلا زرٍّ يفت
   <span class="sd-item-soon" role="menuitem" aria-disabled="true">الحصص التبادلية<span class="sr-only"> — قريبًا</span></span>
   <span class="sd-item-soon" role="menuitem" aria-disabled="true">الحصص المكتبية<span class="sr-only"> — قريبًا</span></span>
   <span class="sd-item-soon" role="menuitem" aria-disabled="true">حصص المختبرات<span class="sr-only"> — قريبًا</span></span>
-  <span class="sd-item-soon" role="menuitem" aria-disabled="true">الإرشاد الأكاديمي<span class="sr-only"> — قريبًا</span></span>
-  <span class="sd-item-soon" role="menuitem" aria-disabled="true">مصادر التعلم<span class="sr-only"> — قريبًا</span></span>
-  <span class="sd-item-soon" role="menuitem" aria-disabled="true">التعليم الإلكتروني<span class="sr-only"> — قريبًا</span></span>
+  {% if role != "vice_admin" and request.user|can_open:"supervisor_followup_list" %}<a href="{% url 'supervisor_followup_list' %}?form=43" role="menuitem">الإرشاد الأكاديمي</a>{% endif %}
+  {% if role != "vice_admin" and request.user|can_open:"supervisor_followup_list" %}<a href="{% url 'supervisor_followup_list' %}?form=32" role="menuitem">مصادر التعلم</a>{% endif %}
+  {% if role != "vice_admin" and request.user|can_open:"supervisor_followup_list" %}<a href="{% url 'supervisor_followup_list' %}?form=33" role="menuitem">التعليم الإلكتروني</a>{% endif %}
+  {% if role != "vice_admin" and request.user|can_open:"supervisor_followup_list" %}<a href="{% url 'supervisor_followup_list' %}?form=40" role="menuitem">منسقو الأقسام</a>{% endif %}
+  {% if role != "vice_admin" and request.user|can_open:"supervisor_followup_list" %}<a href="{% url 'supervisor_followup_list' %}?form=20" role="menuitem">الأنشطة المدرسية</a>{% endif %}
+  {% if role != "vice_admin" and request.user|can_open:"supervisor_followup_list" %}<a href="{% url 'supervisor_followup_list' %}?form=39" role="menuitem">محضرو المختبرات</a>{% endif %}
   </div>
   <div class="sd-section">
   <div class="sd-label">الكادر الإداري</div>
-  {% if request.user|can_open:"supervisor_followup_list" %}<a href="{% url 'supervisor_followup_list' %}?form=10" role="menuitem">الاجتماعي</a>{% endif %}
-  {% if request.user|can_open:"supervisor_followup_list" %}<a href="{% url 'supervisor_followup_list' %}?form=11" role="menuitem">النفسي</a>{% endif %}
-  {% if request.user|can_open:"supervisor_followup_list" %}<a href="{% url 'supervisor_followup_list' %}?form=13" role="menuitem">منسق شؤون الطلاب</a>{% endif %}
+  {% if role != "vice_academic" and request.user|can_open:"supervisor_followup_list" %}<a href="{% url 'supervisor_followup_list' %}?form=10" role="menuitem">الاجتماعي</a>{% endif %}
+  {% if role != "vice_academic" and request.user|can_open:"supervisor_followup_list" %}<a href="{% url 'supervisor_followup_list' %}?form=11" role="menuitem">النفسي</a>{% endif %}
+  {% if role != "vice_academic" and request.user|can_open:"supervisor_followup_list" %}<a href="{% url 'supervisor_followup_list' %}?form=13" role="menuitem">منسق شؤون الطلاب</a>{% endif %}
   <span class="sd-item-soon" role="menuitem" aria-disabled="true">الأقسام الإدارية<span class="sr-only"> — قريبًا</span></span>
-  {% if request.user|can_open:"supervisor_followup_list" %}<a href="{% url 'supervisor_followup_list' %}" role="menuitem">الإشراف الإداري</a>{% endif %}
-  {% if request.user|can_open:"supervisor_followup_list" %}<a href="{% url 'supervisor_followup_list' %}?form=16" role="menuitem">ملاحظو الباصات</a>{% endif %}
-  {% if request.user|can_open:"supervisor_followup_list" %}<a href="{% url 'supervisor_followup_list' %}?form=12" role="menuitem">الاستقبال</a>{% endif %}
-  {% if request.user|can_open:"supervisor_followup_list" %}<a href="{% url 'supervisor_followup_list' %}?form=7" role="menuitem">أمين المخزن</a>{% endif %}
-  {% if request.user|can_open:"supervisor_followup_list" %}<a href="{% url 'supervisor_followup_list' %}?form=14" role="menuitem">فني تقنية المعلومات</a>{% endif %}
+  {% if role != "vice_academic" and request.user|can_open:"supervisor_followup_list" %}<a href="{% url 'supervisor_followup_list' %}" role="menuitem">الإشراف الإداري</a>{% endif %}
+  {% if role != "vice_academic" and request.user|can_open:"supervisor_followup_list" %}<a href="{% url 'supervisor_followup_list' %}?form=16" role="menuitem">ملاحظو الباصات</a>{% endif %}
+  {% if role != "vice_academic" and request.user|can_open:"supervisor_followup_list" %}<a href="{% url 'supervisor_followup_list' %}?form=12" role="menuitem">الاستقبال</a>{% endif %}
+  {% if role != "vice_academic" and request.user|can_open:"supervisor_followup_list" %}<a href="{% url 'supervisor_followup_list' %}?form=7" role="menuitem">أمين المخزن</a>{% endif %}
+  {% if role != "vice_academic" and request.user|can_open:"supervisor_followup_list" %}<a href="{% url 'supervisor_followup_list' %}?form=14" role="menuitem">فني تقنية المعلومات</a>{% endif %}
   </div>
   <div class="sd-section sd-section--wide">
   <span class="sd-item-soon" role="menuitem" aria-disabled="true">الخطط المدرسية<span class="sr-only"> — قريبًا</span></span>

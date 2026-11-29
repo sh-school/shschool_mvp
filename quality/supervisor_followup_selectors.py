@@ -13,7 +13,7 @@ from django.http import Http404
 
 from core.academic_calendar import academic_year_for_school, academic_year_window
 from core.capabilities import has_capability
-from core.models import CustomUser, School
+from core.models import CustomUser, Membership, School
 from staff_affairs.models import LeaveRequest, PermitRequest, StaffAttendance
 
 # قراءةٌ من طبقة القراءة: يستدعيها العرضُ من هنا لا من ملفّها.
@@ -46,6 +46,62 @@ def get_form(code: str) -> FollowUpForm:
     if found is None:
         raise Http404
     return found
+
+
+#: قدرةُ إنشاء المتابعة وتعديلها لكلّ قسم — لا تتقاطع (المديرُ يحمل القدرتين).
+MANAGE_ADMIN = "quality.supervisor_followup"
+MANAGE_ACADEMIC = "quality.academic_followup"
+
+
+def can_manage_form(user: CustomUser, form: FollowUpForm) -> bool:
+    return has_capability(user, MANAGE_ACADEMIC if form.academic else MANAGE_ADMIN)
+
+
+def require_manage(user: CustomUser, form: FollowUpForm) -> None:
+    """الحصرُ في الخادم بحسب الاستمارة: نائبُ قسمٍ لا يصل إلى استمارات القسم الآخر."""
+    if not can_manage_form(user, form):
+        raise PermissionDenied
+
+
+def target_form(school: School, pk: uuid.UUID, posted_code: str) -> FollowUpForm:
+    """استمارةُ الحفظ: من الصفّ القائم، وإلا فمن المُرسَل."""
+    code = (
+        SupervisorFollowUp.all_objects.filter(pk=pk, school=school)
+        .values_list("form_code", flat=True)
+        .first()
+    )
+    return get_form(code or posted_code)
+
+
+def visible_statuses(form: FollowUpForm) -> tuple[str, ...]:
+    """ما يقرؤه الموظّفُ المُتابَع: الأكاديميّةُ المُرسلةُ وحدَها، والإداريّةُ كما كانت."""
+    return ("sent", "acknowledged") if form.academic else FINAL_STATUSES
+
+
+def department_name(school: School, user: CustomUser, form: FollowUpForm) -> str:
+    """قسمُ الموظّف من عضويّته في هذه المدرسة — لورقةٍ فيها خانةُ «القسم» وحدَها (40)."""
+    if not form.has_department:
+        return ""
+    name = (
+        Membership.objects.filter(
+            school=school, user=user, is_active=True, department_obj__isnull=False
+        )
+        .order_by("department_obj__sort_order")
+        .values_list("department_obj__name", flat=True)
+        .first()
+    )
+    return name or ""
+
+
+def group_cells(form: FollowUpForm) -> dict[int, dict[str, Any]]:
+    """رقمُ أوّل مؤشرٍ في كلّ مجال ← خليّتُه المدمجة (النصُّ ونصُّ المؤشر ورقمُه وامتدادُه)."""
+    cells: dict[int, dict[str, Any]] = {}
+    first = 1
+    for order, group in enumerate(form.groups, start=1):
+        span = len(group.items)
+        cells[first] = {"label": group.label, "goal": group.goal, "no": order, "span": span}
+        first += span
+    return cells
 
 
 def supervisors(school: School, code: str = DEFAULT_CODE) -> QuerySet[CustomUser]:
@@ -84,13 +140,13 @@ def get_follow_up(school: School, pk: Any) -> SupervisorFollowUp:
 
 
 def readable_follow_up(school: School, user: CustomUser, pk: Any) -> SupervisorFollowUp:
-    """المديرُ والنائبُ الإداريّ يقرآن الكلّ؛ والمشرفُ غيرَ مسودّاتِه؛ ومعرّفٌ غيرُ موجودٍ 404."""
+    """مديرُ القسم يقرأ استماراتِ قسمه؛ والموظّفُ متابعاتِه (`visible_statuses`)؛ ومعرّفٌ مجهولٌ 404."""
     try:
         found = get_follow_up(school, pk)
     except (ValueError, ValidationError):
         raise Http404 from None
-    if not has_capability(user, "quality.supervisor_followup") and (
-        found.supervisor_id != user.pk or found.status not in FINAL_STATUSES
+    if not can_manage_form(user, found.form) and (
+        found.supervisor_id != user.pk or found.status not in visible_statuses(found.form)
     ):
         raise PermissionDenied
     return found
@@ -106,9 +162,16 @@ def print_context(school: School, followup: SupervisorFollowUp) -> dict[str, Any
         form=followup.form,
         year=academic_year_for_school(school, followup.follow_date),
         rows=[(n, text, scores.get(n)) for n, text in followup.form.indicators],
+        grouped=_with_cells(followup.form, scores),
+        department=department_name(school, followup.supervisor, followup.form),
         signatures=signature_stamps(followup),
     )
     return context
+
+
+def _with_cells(form: FollowUpForm, scores: dict[int, Any]) -> list[tuple[Any, ...]]:
+    cells = group_cells(form)
+    return [(n, text, scores.get(n), cells.get(n)) for n, text in form.indicators]
 
 
 def signature_stamps(followup: SupervisorFollowUp) -> dict[str, dict[str, str] | None]:
@@ -213,19 +276,26 @@ def review_items(
     )
 
 
-def list_context(school: School, *, own: CustomUser | None, code: str = "") -> dict[str, Any]:
-    """قائمةُ المدير لاستمارةٍ واحدة: كلُّ موظّفٍ وآخرُ متابعةٍ له ثمّ متابعاتُها؛ وللموظّف (`own`) محفوظاتُه وحدَها."""
+def list_context(school: School, *, user: CustomUser, code: str = "") -> dict[str, Any]:
+    """قائمةُ المدير لاستمارةٍ واحدة: كلُّ موظّفٍ وآخرُ متابعةٍ له ثمّ متابعاتُها؛ وللموظّف متابعاتُه وحدَها."""
     rows = follow_ups(school).order_by("-follow_date", "-created_at")
-    if own is not None:
-        mine = list(rows.filter(supervisor=own, status__in=FINAL_STATUSES))
+    manageable = [f for f in FORMS.values() if can_manage_form(user, f)]
+    if not manageable:
+        mine = [
+            item
+            for item in rows.filter(supervisor=user, status__in=FINAL_STATUSES)
+            if item.status in visible_statuses(item.form)
+        ]
         # عنوانُ القائمة من استمارة أحدث متابعاته، وإلا فمن دوره.
         if mine:
             form = mine[0].form
         else:
-            role = str(own.get_role())
+            role = str(user.get_role())
             form = next((f for f in FORMS.values() if f.role == role), FORMS[DEFAULT_CODE])
         return {"can_manage": False, "form": form, "history": mine}
-    form = get_form(code)
+    # بلا رقم: أوّلُ استمارةٍ يديرها (19 لمن يدير الإداريّة).
+    form = get_form(code or manageable[0].code)
+    require_manage(user, form)
     history = list(rows.filter(form_code=form.code))
     latest: dict[Any, SupervisorFollowUp] = {}
     for item in history:
@@ -234,9 +304,9 @@ def list_context(school: School, *, own: CustomUser | None, code: str = "") -> d
     return {
         "can_manage": True,
         "form": form,
-        "forms": list(FORMS.values()),
+        "forms": [f for f in manageable if f.academic == form.academic],
         "history": history,
-        "supervisor_rows": [(user, latest.get(user.pk)) for user in staff],
+        "supervisor_rows": [(person, latest.get(person.pk)) for person in staff],
     }
 
 

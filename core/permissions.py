@@ -266,6 +266,8 @@ SYSTEM_ADMIN = {"platform_developer"}
 QUALITY_MANAGE = {"principal", "vice_admin", "vice_academic"}
 # متابعةُ أداء المشرف الإداريّ (نموذج 19): الإنشاءُ والتعديلُ للمدير والنائب الإداريّ وحدَهما.
 SUPERVISOR_FOLLOWUP_MANAGE = {"principal", "vice_admin"}
+# متابعةُ الأداء الأكاديميّ (W-20261128-009): لا تتقاطع مع الإداريّة إلا في المدير.
+ACADEMIC_FOLLOWUP_MANAGE = {"principal", "vice_academic"}
 
 # ── الإشراف على أداء المعلّم (الملاحظة الصفّية) ──────────────────────
 # من يُجري الزيارة الإشرافية (الزائر)
