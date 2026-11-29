@@ -90,9 +90,8 @@ def link(client, developer, students):
     return ParentReportLink.objects.get(student=students[0])
 
 
-def _open(client, token, digits=None):
-    url = reverse("parent_report_open", args=[token])
-    return client.get(url) if digits is None else client.post(url, {"digits": digits})
+def _open(client, token):
+    return client.get(reverse("parent_report_open", args=[token]))
 
 
 def _assert_nothing_shown(response):
@@ -131,15 +130,12 @@ def test_invalid_zip_creates_nothing(client, developer, students):
     assert not ParentReportBatch.objects.exists()
 
 
-def test_open_needs_digits_then_streams_pdf_and_records_time(client, link):
-    form = _open(client, link.token)
-    assert form.status_code == 200
-    assert "الاختباريّ" not in form.content.decode()
-
-    response = _open(client, link.token, NID[-4:])
+def test_valid_token_streams_pdf_directly_and_records_time(client, link):
+    response = _open(client, link.token)
 
     assert response.status_code == 200
     assert response["Content-Type"] == "application/pdf"
+    assert response["Content-Disposition"].startswith("inline")
     assert response.content == PDF
     assert "no-store" in response["Cache-Control"]
     assert "noindex" in response["X-Robots-Tag"]
@@ -148,16 +144,28 @@ def test_open_needs_digits_then_streams_pdf_and_records_time(client, link):
     assert link.open_count == 1 and link.first_opened_at and link.last_opened_at
 
 
-def test_arabic_indic_digits_are_accepted(client, link):
-    response = _open(client, link.token, "٠٠٠١")
+def test_every_open_is_counted(client, link):
+    _open(client, link.token)
+    first = ParentReportLink.objects.get(pk=link.pk).first_opened_at
 
-    assert response["Content-Type"] == "application/pdf"
+    _open(client, link.token)
+
+    link.refresh_from_db()
+    assert link.open_count == 2
+    assert link.first_opened_at == first and link.last_opened_at >= first
 
 
 def test_wrong_token_shows_nothing(client, link):
-    for response in (_open(client, "x" * 32), _open(client, "x" * 32, NID[-4:])):
+    for response in (_open(client, "x" * 32), _open(client, "x" * 32)):
         assert response.status_code == 404
         _assert_nothing_shown(response)
+
+
+def test_post_is_refused_and_opens_nothing(client, link):
+    response = client.post(reverse("parent_report_open", args=[link.token]), {"digits": "0000"})
+
+    assert response.status_code == 405
+    _assert_nothing_shown(response)
 
 
 @pytest.mark.parametrize("case", ["expired", "link_revoked", "batch_revoked"])
@@ -174,7 +182,7 @@ def test_expired_or_revoked_link_shows_nothing(client, developer, link, case):
             client.post(reverse("parent_report_batch_revoke", args=[link.batch_id]))
         client.logout()
 
-    response = _open(client, link.token, NID[-4:])
+    response = _open(client, link.token)
 
     assert response.status_code == 404
     _assert_nothing_shown(response)
@@ -182,17 +190,6 @@ def test_expired_or_revoked_link_shows_nothing(client, developer, link, case):
 
 def test_link_lives_thirty_days(link):
     assert timedelta(days=29, hours=23) < link.expires_at - timezone.now() <= timedelta(days=30)
-
-
-def test_locks_after_five_wrong_attempts(client, link):
-    for _ in range(4):
-        assert _open(client, link.token, "9999").status_code == 200
-    assert _open(client, link.token, "9999").status_code == 403
-
-    response = _open(client, link.token, NID[-4:])
-
-    assert response.status_code == 403
-    _assert_nothing_shown(response)
 
 
 def test_rate_limit_blocks_flooding(client, link, settings):
@@ -260,7 +257,7 @@ def test_neither_national_id_nor_phone_reaches_url_or_logs(client, developer, st
     link = ParentReportLink.objects.get(student=students[0])
     client.post(reverse("parent_report_batch_xlsx", args=[link.batch_id]))
     client.logout()
-    _open(client, link.token, NID[-4:])
+    _open(client, link.token)
 
     url = reverse("parent_report_open", args=[link.token])
     app_logs = "\n".join(
