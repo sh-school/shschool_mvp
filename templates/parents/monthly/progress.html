@@ -24,7 +24,7 @@
       </thead>
       <tbody>
         {% for load in loads %}
-        <tr>
+        <tr class="grade-tint grade-{{ load.class_group.grade|lower }}">
           <td>{{ load.teacher.full_name }}</td>
           <td>{{ load.class_group }}</td>
           <td>{{ load.subject.name_ar }}</td>

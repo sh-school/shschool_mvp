@@ -120,6 +120,17 @@ def test_settings_grants_and_revokes_officer(client, world):
     assert not monthly_selectors.is_officer(world["other"], world["school"])
 
 
+def test_settings_link_in_menu_not_on_dashboard_card(client, world):
+    url = reverse("monthly_report_settings")
+    client.force_login(world["principal"])
+    page = client.get(reverse("dashboard")).content.decode()
+    assert page.count(f'href="{url}"') == 1
+    assert "إدارة دورات التقرير" not in page
+
+    client.force_login(world["teacher"])
+    assert url not in client.get(reverse("dashboard")).content.decode()
+
+
 def test_teacher_sees_and_edits_only_own_classes(client, world):
     cycle = _cycle(world)
     client.force_login(world["teacher"])

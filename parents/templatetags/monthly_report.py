@@ -25,5 +25,10 @@ def monthly_report_card(context: Any) -> dict[str, Any]:
         "loads": selectors.teacher_loads(school, [user.pk], cycle) if cycle else [],
         "officer": officer,
         "coordinator": bool(cycle and not officer and selectors.coordinator_teacher_ids(user)),
-        "can_grant": selectors.can_grant_officer(user),
     }
+
+
+@register.filter
+def can_grant_monthly_report(user: Any) -> bool:
+    """أيظهر لهذا المستخدم رابطُ منح «مسؤول التقرير الشهري» في القائمة؟"""
+    return selectors.can_grant_officer(user)

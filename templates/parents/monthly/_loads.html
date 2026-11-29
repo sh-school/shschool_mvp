@@ -6,7 +6,7 @@
   </thead>
   <tbody>
     {% for load in loads %}
-    <tr>
+    <tr class="grade-tint grade-{{ load.class_group.grade|lower }}">
       <td><a href="{% url 'monthly_report_sheet' load.class_group.pk load.subject.pk %}">{{ load.class_group }}</a></td>
       <td>{{ load.subject.name_ar }}</td>
       <td class="col-num">{{ load.percent }}% ({{ load.done }}/{{ load.total }})</td>
