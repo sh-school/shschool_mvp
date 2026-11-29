@@ -3,6 +3,7 @@
 from django.urls import path
 
 from . import views_monthly as views
+from . import views_monthly_publish as publish
 
 _SHEET = "sheet/<uuid:class_id>/<uuid:subject_id>/"
 
@@ -14,6 +15,10 @@ urlpatterns = [
     path("<uuid:cycle_id>/reopen/", views.reopen, name="monthly_report_reopen"),
     path("<uuid:cycle_id>/progress/", views.progress, name="monthly_report_progress"),
     path("<uuid:cycle_id>/remind/", views.remind, name="monthly_report_remind"),
+    path("<uuid:cycle_id>/review/", publish.review, name="monthly_report_review"),
+    path("<uuid:cycle_id>/preview/", publish.preview, name="monthly_report_preview"),
+    path("<uuid:cycle_id>/approve/", publish.approve, name="monthly_report_approve"),
+    path("<uuid:cycle_id>/xlsx/", publish.links_xlsx, name="monthly_report_xlsx"),
     path(_SHEET, views.sheet, name="monthly_report_sheet"),
     path(_SHEET + "save/", views.save, name="monthly_report_save"),
     path(_SHEET + "fill/", views.fill, name="monthly_report_fill"),

@@ -36,6 +36,8 @@ class ParentReportBatch(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاريخ الإنشاء")
     revoked_at = models.DateTimeField(null=True, blank=True, verbose_name="تاريخ الإلغاء")
+    #: شهرُ التقرير في نصّ الرسالة؛ والفارغُ يؤخذ شهرُه من تاريخ إنشاء الدفعة.
+    report_month = models.DateField(null=True, blank=True, verbose_name="شهر التقرير")
 
     class Meta:
         verbose_name = "دفعة تقارير أولياء الأمور"
@@ -115,6 +117,25 @@ class MonthlyReportCycle(models.Model):
         verbose_name="فتحها",
     )
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاريخ الإنشاء")
+    approved_at = models.DateTimeField(null=True, blank=True, verbose_name="اعتُمدت في")
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="اعتمدها",
+    )
+    batch = models.ForeignKey(
+        ParentReportBatch,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="monthly_cycles",
+        verbose_name="دفعة الروابط",
+    )
+    generated_at = models.DateTimeField(null=True, blank=True, verbose_name="اكتمل التوليد في")
+    failed_count = models.PositiveIntegerField(default=0, verbose_name="تقارير تعذّر توليدها")
 
     class Meta:
         verbose_name = "دورة التقرير الشهري"

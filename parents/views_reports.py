@@ -40,7 +40,11 @@ def report_batches(request: HttpRequest) -> HttpResponse:
             if upload is None:
                 raise report_services.UploadError("اختر ملف ZIP.")
             summary = report_services.upload_batch(
-                school, request.POST.get("title", ""), upload, request.user
+                school,
+                request.POST.get("title", ""),
+                upload,
+                request.user,
+                report_services.parse_month(request.POST.get("month", "")),
             )
         except report_services.UploadError as exc:
             messages.error(request, str(exc))
