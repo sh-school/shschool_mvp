@@ -1,5 +1,7 @@
 """اعتمادُ التقرير الشهري وتوليدُه، وشهرُ دفعة الروابط (W-20261129-004)."""
 
+from datetime import date
+
 import django.db.models.deletion
 from django.conf import settings
 from django.db import migrations, models
@@ -12,10 +14,15 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        # الدفعاتُ المرفوعة قبل الحقل تُملأ «نوفمبر 2026» عند إضافة العمود، ولا يبقى
+        # التاريخُ افتراضاً بعدها (قيمةُ بياناتٍ موضعُها الهجرة لا المنطق).
         migrations.AddField(
             model_name="parentreportbatch",
             name="report_month",
-            field=models.DateField(blank=True, null=True, verbose_name="شهر التقرير"),
+            field=models.DateField(
+                blank=True, default=date(2026, 11, 1), null=True, verbose_name="شهر التقرير"
+            ),
+            preserve_default=False,
         ),
         migrations.AddField(
             model_name="monthlyreportcycle",

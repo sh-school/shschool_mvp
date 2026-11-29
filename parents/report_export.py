@@ -35,8 +35,6 @@ ARABIC_MONTHS = (
     "نوفمبر",
     "ديسمبر",
 )
-#: شهرُ الدفعات المرفوعة قبل حفظ الشهر مع الدفعة.
-LEGACY_MONTH = date(2026, 11, 1)
 
 
 def month_label(month: date) -> str:
@@ -93,6 +91,7 @@ def build_links_workbook(
     live.sort(
         key=lambda row: (row.group.school_order if row.group else 0, row.link.student.full_name)
     )
+    month = batch.report_month or timezone.localdate(batch.created_at)
     rows = 0
     for link, group in live:
         # من لم يعد مقيَّداً بعد الرفع لا يُراسَل وليُّه.
@@ -100,7 +99,7 @@ def build_links_workbook(
             continue
         url = url_for(link.token)
         name = link.student.full_name
-        message = message_text(name, url, batch.school.name, batch.report_month or LEGACY_MONTH)
+        message = message_text(name, url, batch.school.name, month)
         numbers = phones.get(link.student_id, [])
         for phone in numbers:
             # الهاتفُ بلا «+»: بادئتُه رمزُ صيغةٍ يحيّده الكاتبُ المركزيّ بفاصلةٍ تفسد الرقم.

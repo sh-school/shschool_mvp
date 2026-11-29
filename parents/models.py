@@ -36,7 +36,7 @@ class ParentReportBatch(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاريخ الإنشاء")
     revoked_at = models.DateTimeField(null=True, blank=True, verbose_name="تاريخ الإلغاء")
-    #: شهرُ التقرير في نصّ الرسالة؛ الفارغُ دفعةٌ رُفعت قبل الحقل (نوفمبر 2026).
+    #: شهرُ التقرير في نصّ الرسالة؛ والفارغُ يؤخذ شهرُه من تاريخ إنشاء الدفعة.
     report_month = models.DateField(null=True, blank=True, verbose_name="شهر التقرير")
 
     class Meta:

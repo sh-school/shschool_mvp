@@ -4,6 +4,7 @@ import io
 from datetime import date, timedelta
 
 import pytest
+from django.core.management import call_command
 from django.urls import reverse
 from django.utils import timezone
 from openpyxl import load_workbook
@@ -18,7 +19,7 @@ from parents.models import (
     ParentReportBatch,
     ParentReportLink,
 )
-from parents.report_export import LEGACY_MONTH, build_links_workbook
+from parents.report_export import build_links_workbook
 
 from .conftest import ClassGroupFactory, MembershipFactory, RoleFactory, UserFactory
 
@@ -239,8 +240,14 @@ def test_xlsx_for_officer_only_with_cycle_month(
 
 
 def test_old_batches_stay_november_2026(school):
-    assert LEGACY_MONTH == date(2026, 11, 1)
-    batch = ParentReportBatch.objects.create(school=school, title="دفعة سابقة")
+    # الصفوفُ القائمة تُملأ من افتراض العمود لحظةَ إضافته، ثم يُسقط الافتراض.
+    out = io.StringIO()
+    call_command("sqlmigrate", "parents", "0006", stdout=out)
+    sql = out.getvalue()
+    assert """ADD COLUMN "report_month" date DEFAULT '2026-11-01'""" in sql
+    assert 'ALTER COLUMN "report_month" DROP DEFAULT' in sql
+
+    batch = ParentReportBatch.objects.create(school=school, title="دفعة بلا شهر")
     assert batch.report_month is None
     workbook, rows = build_links_workbook(batch, lambda token: token)
     assert rows == 0 and workbook.sheetnames
