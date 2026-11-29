@@ -137,6 +137,9 @@ DOCUMENTS: dict[str, PrintDocument] = {
         LOGO_OUTSIDE,
         "استمارةُ الإشراف خارج الإطار عمداً (قرار المالك 2026-10-21)",
     ),
+    "templates/parents/monthly/student_report_pdf.html": PrintDocument(
+        FORM, "portrait", CONFORMS, LOGO_BASE
+    ),
     "templates/quality/supervisor_followup_pdf.html": PrintDocument(
         FORM,
         "portrait",

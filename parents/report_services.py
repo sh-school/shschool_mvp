@@ -9,7 +9,7 @@ import hashlib
 import secrets
 import zipfile
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import PurePosixPath
 from typing import IO, Any
 
@@ -75,7 +75,7 @@ def _read_pdf(archive: zipfile.ZipFile, info: zipfile.ZipInfo) -> bytes | None:
     return data
 
 
-def _store_report(
+def store_report(
     batch: ParentReportBatch, student: CustomUser, data: bytes, link: ParentReportLink | None
 ) -> bool:
     """ينشئ رابطَ الطالب أو يحدّث ملفَّه — ويرجع `True` إن أُنشئ.
@@ -106,7 +106,13 @@ def _store_report(
     return created
 
 
-def upload_batch(school: School, title: str, upload: IO[bytes], user: Any) -> UploadSummary:
+def upload_batch(
+    school: School,
+    title: str,
+    upload: IO[bytes],
+    user: Any,
+    report_month: date | None = None,
+) -> UploadSummary:
     """يطابق كلَّ ملفٍّ بطالبٍ مسجَّلٍ في المدرسة باسمه (الرقم الشخصيّ) ويحفظه في التخزين الخاصّ."""
     title = " ".join(title.split())[:120]
     if not title:
@@ -124,7 +130,12 @@ def upload_batch(school: School, title: str, upload: IO[bytes], user: Any) -> Up
         }
         students = enrolled_students_by_national_id(school, set(stems.values()))
         batch, _ = ParentReportBatch.objects.get_or_create(
-            school=school, title=title, defaults={"created_by": user}
+            school=school,
+            title=title,
+            defaults={
+                "created_by": user,
+                "report_month": report_month or timezone.localdate().replace(day=1),
+            },
         )
         if batch.revoked_at:
             raise UploadError("هذه الدفعةُ ملغاة — ارفع بعنوانٍ جديد.")
@@ -138,12 +149,21 @@ def upload_batch(school: School, title: str, upload: IO[bytes], user: Any) -> Up
                 summary.unmatched += 1
                 continue
             matched.add(student.pk)
-            summary.created += _store_report(batch, student, data, existing.get(student.pk))
+            summary.created += store_report(batch, student, data, existing.get(student.pk))
 
     summary.matched = len(matched)
     phones = parent_phones_by_student(school, matched)
     summary.without_phone = sum(1 for student_id in matched if not phones.get(student_id))
     return summary
+
+
+def parse_month(raw: str) -> date | None:
+    """«YYYY-MM» إلى أوّل الشهر، أو لا شيءَ إن لم يُقرأ."""
+    try:
+        year, month = raw.split("-")
+        return date(int(year), int(month), 1)
+    except ValueError:
+        return None
 
 
 def find_open_link(token: str) -> ParentReportLink | None:

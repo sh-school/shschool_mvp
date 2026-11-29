@@ -25,6 +25,8 @@ from core.permissions import get_department_teacher_ids
 from operations.models import ScheduleSlot, SubjectClassAssignment
 
 from .models import MonthlyReportCycle, MonthlyReportEntry
+from .monthly_pdf import StudentReport, SubjectLine
+from .report_selectors import GRADES
 
 CAPABILITY = "monthly_report.manage"
 
@@ -167,6 +169,54 @@ def own_load_or_404(
     for load in teacher_loads(school, [user.pk], cycle):
         if load.class_group.pk == class_id and load.subject.pk == subject_id:
             return load
+    raise Http404
+
+
+def _report_loads(school: School, cycle: MonthlyReportCycle) -> list[Load]:
+    loads = teacher_loads(school, cycle=cycle)
+    return [load for load in loads if load.class_group.grade in GRADES]
+
+
+def missing_loads(school: School, cycle: MonthlyReportCycle) -> list[Load]:
+    """ما لم يكتمل رصدُه — يظهر في التقرير «—»."""
+    return [load for load in _report_loads(school, cycle) if not load.complete]
+
+
+def student_reports(cycle: MonthlyReportCycle) -> list[tuple[StudentReport, Any]]:
+    """(تقريرُ الطالب، الطالب) لكلّ طالبٍ في أحمال الصفوف 7–12، بعددِ استعلاماتٍ ثابت."""
+    entries = {
+        (e.student_id, e.class_group_id, e.subject_id): e
+        for e in MonthlyReportEntry.objects.filter(cycle=cycle)
+    }
+    reports: dict[Any, tuple[StudentReport, Any]] = {}
+    seen: set[tuple[Any, Any, Any]] = set()
+    for load in _report_loads(cycle.school, cycle):
+        for enrollment in load.enrollments:
+            key = (enrollment.student_id, load.class_group.pk, load.subject.pk)
+            # مادّةٌ يشترك فيها معلّمان سطرٌ واحد.
+            if key in seen:
+                continue
+            seen.add(key)
+            student = enrollment.student
+            if student.pk not in reports:
+                blank = StudentReport(student.pk, student.full_name, str(load.class_group), [])
+                reports[student.pk] = (blank, student)
+            line = SubjectLine(load.subject.name_ar)
+            entry = entries.get(key)
+            if entry is not None:
+                line.academic = entry.academic
+                line.behavior = entry.behavior
+                line.notes = tuple(entry.notes)
+            reports[student.pk][0].lines.append(line)
+    for report, _student in reports.values():
+        report.lines.sort(key=lambda item: item.subject)
+    return sorted(reports.values(), key=lambda pair: (pair[0].class_label, pair[0].name))
+
+
+def student_report_or_404(cycle: MonthlyReportCycle, student_id: str) -> StudentReport:
+    for report, _student in student_reports(cycle):
+        if str(report.student_id) == student_id:
+            return report
     raise Http404
 
 

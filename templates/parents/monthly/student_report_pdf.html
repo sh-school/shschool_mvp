@@ -1,0 +1,74 @@
+{% extends "reports/base_qatar_report.html" %}
+{% comment %}تقريرُ الطالب الشهريّ (W-20261129-004): صفحةٌ واحدة، بلا رقمٍ شخصيّ.{% endcomment %}
+
+{% block extra_styles %}
+@page { size: A4; margin: 8mm 10mm 14mm 10mm; }
+body { font-size: 10px; line-height: 1.4; }
+.doc-header { padding: 4px 16px; }
+.school-name { font-size: 15px; margin: 1px 0; }
+.report-title-bar { padding: 4px 16px; font-size: 12px; }
+.report-meta { margin-bottom: 4px; }
+.report-meta td { padding: 3px 8px; }
+.doc-body { padding: 2px 12px 6px; }
+.section-head { margin: 7px 0 3px; font-size: 11.5px; padding-bottom: 2px; }
+.report-table { font-size: 9.5px; }
+.report-table th { padding: 3px 6px; }
+.report-table td { padding: 2px 6px; }
+.sig-block { margin-top: 8px; padding-top: 6px; gap: 10px; }
+.sig-item { width: 30%; padding: 4px 8px; }
+.sig-space { height: 18px; }
+{% endblock %}
+
+{% block report_title %}التقرير الشهري لأداء الطالب — {{ cycle.period_line }}{% endblock %}
+
+{% block report_meta_cells %}
+<td><strong>الطالب:</strong> {{ report.name }}</td>
+<td><strong>الشعبة:</strong> {{ report.class_label }}</td>
+{% endblock %}
+
+{% block content %}
+<table class="info-table">
+  <tr>
+    <th scope="row">التقدير الأكاديمي العام</th><td>{{ report.overall_academic }}</td>
+    <th scope="row">المتوسط</th><td>{{ report.average_label }}</td>
+  </tr>
+  <tr>
+    <th scope="row">السلوك العام</th>
+    <td colspan="3"><span {% if report.overall_uncommitted %}class="badge-fail"{% endif %}>{{ report.overall_behavior }}</span></td>
+  </tr>
+</table>
+
+<h2 class="section-head">المواد</h2>
+<table class="report-table">
+  <thead>
+    <tr><th scope="col">المادة</th><th scope="col">أكاديمي</th><th scope="col">سلوكي</th><th scope="col">ملاحظة</th></tr>
+  </thead>
+  <tbody>
+    {% for line in report.lines %}
+    <tr>
+      <td class="cell-name">{{ line.subject }}</td>
+      <td>{{ line.academic_label }}</td>
+      <td {% if line.uncommitted %}class="cell-danger"{% endif %}>{{ line.behavior_label }}</td>
+      <td>{{ line.notes_label }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<h2 class="section-head">نقاط القوة</h2>
+<p>{{ report.strengths|join:"، "|default:"—" }}</p>
+
+<h2 class="section-head">مواد تحتاج متابعة</h2>
+<p>{{ report.followups|join:"، "|default:"—" }}</p>
+
+<h2 class="section-head">توصيات لولي الأمر</h2>
+{% for item in report.advice %}<p>• {{ item }}</p>{% endfor %}
+{% endblock %}
+
+{% block signatures %}
+<div class="sig-block no-break">
+  <div class="sig-item"><div class="sig-title">النائب الأكاديمي</div><div class="sig-space"></div><div class="sig-line"></div></div>
+  <div class="sig-item"><div class="sig-title">مدير المدرسة</div><div class="sig-space"></div><div class="sig-line"></div></div>
+  <div class="sig-item"><div class="sig-title">ولي الأمر</div><div class="sig-space"></div><div class="sig-line"></div></div>
+</div>
+{% endblock %}
