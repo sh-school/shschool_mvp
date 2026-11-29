@@ -1,0 +1,12 @@
+{% load ui %}
+{% if loads or officer or coordinator or can_grant %}
+{% section_card "التقرير الشهري" icon="document" %}
+  {% if cycle %}<p>{{ cycle.period_line }} — يُغلق {{ cycle.closes_at|date:"Y/m/d H:i" }}</p>{% endif %}
+  {% if loads %}{% include "parents/monthly/_loads.html" %}{% endif %}
+  <p>
+    {% if officer %}<a href="{% url 'monthly_report_manage' %}" class="btn-secondary btn-sm">إدارة دورات التقرير</a>{% endif %}
+    {% if coordinator %}<a href="{% url 'monthly_report_progress' cycle.pk %}" class="btn-secondary btn-sm">إنجاز معلمي القسم</a>{% endif %}
+    {% if can_grant %}<a href="{% url 'monthly_report_settings' %}" class="btn-secondary btn-sm">إعدادات مسؤول التقرير</a>{% endif %}
+  </p>
+{% endsection_card %}
+{% endif %}

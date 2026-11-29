@@ -601,6 +601,12 @@
      الترويسة) تبقى عنّابيّةً كبقيّة الترويسة — نفسُ الخطأ الذي وقع في
      ترويسة الاستراحة وأُصلح، وقع هنا بعينه فأُصلح معه. */
   .week-grid td.wg-day { white-space: nowrap; font-weight: 700; color: var(--maroon-fg); background: var(--t, var(--maroon-bg)); }
+  /* التقرير الشهري: على الجوال يصير سطرُ الطالب كتلةً عموديّة. */
+  @media (max-width: 640px) {
+    .mr-table thead { display: none; }
+    .mr-table tr, .mr-table tbody th, .mr-table td { display: block; }
+    .mr-table td[data-label]::before { content: attr(data-label); display: block; font-size: var(--text-xs); color: var(--text-muted); }
+  }
   .week-grid th.wg-day { white-space: nowrap; }
   .week-grid th.wg-break { line-height: 1.1; }
   /* `td.wg-break` وحدَها — `th.wg-break` تبقى بلا خلفيّةٍ خاصّة كي تبقى

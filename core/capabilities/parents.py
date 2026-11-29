@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from core.capabilities.base import Capability, Shared, _cap
+from core.capabilities.base import Capability, Shared, _cap, _delegated
 from core.parent_consent import holds_parent_membership
 
 
@@ -23,4 +23,13 @@ def parents_capabilities(shared: Shared) -> list[Capability]:
             grant=holds_parent_membership,
         ),
         _cap("parents.admin", "إدارةُ ربط أولياء الأمور", P.PARENT_PORTAL_ADMIN),
+        # ── التقرير الشهري — بالمنح باسم المستخدم لا بدورٍ (W-20261129-003) ──
+        _cap(
+            "monthly_report.manage",
+            "مسؤولُ التقرير الشهري",
+            {"platform_developer"},
+            scope="كلُّ الصفوف والمواد لهذا التقرير وحده",
+            basis="قرارُ المالك (W-20261129-003): تُمنح لمستخدمٍ من شاشة الإعدادات",
+            grant=_delegated("monthly_report.manage"),
+        ),
     ]

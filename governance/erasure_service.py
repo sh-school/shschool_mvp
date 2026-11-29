@@ -59,7 +59,7 @@ def _lazy_student_fk_models() -> list[tuple[Any, str, bool]]:
         GuardianContact,
         StudentAttendance,
     )
-    from parents.models import ParentReportLink
+    from parents.models import MonthlyReportEntry, ParentReportLink
     from student_affairs.models import GuardianRequest, StudentActivity, StudentTransfer
     from student_info.models import StudentNote
     from wings.models import ConductProposal, ReturnLateSuggestion
@@ -100,6 +100,7 @@ def _lazy_student_fk_models() -> list[tuple[Any, str, bool]]:
             (UserNotificationPreference, "user", True),  # تفضيلاتُه
             (DeveloperMessage, "user", False),  # موضوعٌ ونصٌّ حرٌّ منه إلى المطوّر
             (ParentReportLink, "student", False),  # رابطُ تقرير وليّ الأمر (W-20261129-001)
+            (MonthlyReportEntry, "student", False),  # رصدُ التقرير الشهري (W-20261129-003)
         ]
     )
     return _STUDENT_FK_MODELS

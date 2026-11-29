@@ -1,0 +1,19 @@
+{% load ui %}
+<div class="table-wrap table-wrap-scroll">
+<table>
+  <thead>
+    <tr><th scope="col">الشعبة</th><th scope="col">المادة</th><th scope="col">الإنجاز</th></tr>
+  </thead>
+  <tbody>
+    {% for load in loads %}
+    <tr>
+      <td><a href="{% url 'monthly_report_sheet' load.class_group.pk load.subject.pk %}">{{ load.class_group }}</a></td>
+      <td>{{ load.subject.name_ar }}</td>
+      <td class="col-num">{{ load.percent }}% ({{ load.done }}/{{ load.total }})</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="3">{% empty_state "لا شعب ولا مواد مسندة" icon="empty" %}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
