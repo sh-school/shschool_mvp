@@ -27,6 +27,12 @@ FOLLOWUP_STATUS = [
 # ما تجاوز المسودة: يقرؤه المشرفُ ويُعدّ «متابعةً سابقة».
 FINAL_STATUSES = ("saved", "sent", "acknowledged")
 
+# «نوع المتابعة» في أوراق 20 و40 و43 وحدَها؛ الفارغُ لم يُحدَّد.
+FOLLOW_TYPES = [
+    ("field", "ميدانية"),
+    ("remote", "عن بعد"),
+]
+
 RECOMMENDATION_STATUS = [
     ("pending", "لم تُتابع بعد"),
     ("done", "نُفّذ"),
@@ -79,6 +85,14 @@ class SupervisorFollowUp(_SoftDeletable):
         max_length=4, default=DEFAULT_CODE, db_default=DEFAULT_CODE, verbose_name="رقم النموذج"
     )
     follow_date = models.DateField(default=timezone.localdate, verbose_name="التاريخ")
+    follow_type = models.CharField(
+        max_length=10,
+        choices=FOLLOW_TYPES,
+        blank=True,
+        default="",
+        db_default="",
+        verbose_name="نوع المتابعة",
+    )
     status = models.CharField(
         max_length=15, choices=FOLLOWUP_STATUS, default="draft", verbose_name="الحالة"
     )

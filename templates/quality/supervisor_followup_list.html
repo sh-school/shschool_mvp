@@ -4,11 +4,11 @@
 {% block main_class %}{% page_layout "list" %}{% endblock %}
 
 {% block breadcrumbs %}
-{% include "components/breadcrumbs.html" with current="متابعة الأداء الإداري" %}
+{% include "components/breadcrumbs.html" with current=form.section_title %}
 {% endblock %}
 
 {% block content %}
-{% page_header "متابعة الأداء الإداري" icon="observation" %}
+{% page_header form.section_title icon="observation" %}
   {% for item in forms %}
   <a href="{% url 'supervisor_followup_list' %}?form={{ item.code }}" class="{% if item.code == form.code %}btn-primary{% else %}btn-secondary{% endif %} btn-sm"{% if item.code == form.code %} aria-current="page"{% endif %}>{{ item.staff_noun }}</a>
   {% endfor %}

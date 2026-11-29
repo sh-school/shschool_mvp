@@ -55,9 +55,6 @@ def test_the_menu_lists_the_three_sections_and_two_direct_items_in_order():
         "الحصص التبادلية",
         "الحصص المكتبية",
         "حصص المختبرات",
-        "الإرشاد الأكاديمي",
-        "مصادر التعلم",
-        "التعليم الإلكتروني",
         "الأقسام الإدارية",
         "الخطط المدرسية",
         "متابعات الوزارة",
@@ -71,25 +68,36 @@ def test_the_menu_lists_the_three_sections_and_two_direct_items_in_order():
 
 def test_only_the_ready_follow_up_forms_are_gated_links_and_the_rest_say_they_are_coming():
     menu = _menu()
+    # كلُّ رابطٍ مخفيٌّ عن نائب القسم الآخر (والحصرُ الفعليُّ في الخادم).
+    academic = (
+        ("?form=43", "الإرشاد الأكاديمي"),
+        ("?form=32", "مصادر التعلم"),
+        ("?form=33", "التعليم الإلكتروني"),
+        ("?form=40", "منسقو الأقسام"),
+        ("?form=20", "الأنشطة المدرسية"),
+        ("?form=39", "محضرو المختبرات"),
+    )
+    administrative = (
+        ("?form=10", "الاجتماعي"),
+        ("?form=11", "النفسي"),
+        ("?form=13", "منسق شؤون الطلاب"),
+        ("", "الإشراف الإداري"),
+        ("?form=16", "ملاحظو الباصات"),
+        ("?form=12", "الاستقبال"),
+        ("?form=7", "أمين المخزن"),
+        ("?form=14", "فني تقنية المعلومات"),
+    )
     links = [
-        '{% if request.user|can_open:"supervisor_followup_list" %}'
+        '{% if role != "' + hidden + '" and request.user|can_open:"supervisor_followup_list" %}'
         "<a href=\"{% url 'supervisor_followup_list' %}" + query + '" '
         'role="menuitem">' + label + "</a>{% endif %}"
-        for query, label in (
-            ("?form=10", "الاجتماعي"),
-            ("?form=11", "النفسي"),
-            ("?form=13", "منسق شؤون الطلاب"),
-            ("", "الإشراف الإداري"),
-            ("?form=16", "ملاحظو الباصات"),
-            ("?form=12", "الاستقبال"),
-            ("?form=7", "أمين المخزن"),
-            ("?form=14", "فني تقنية المعلومات"),
-        )
+        for hidden, items in (("vice_admin", academic), ("vice_academic", administrative))
+        for query, label in items
     ]
     assert all(menu.count(link) == 1 for link in links)
-    assert menu.count("<a ") == 8 and menu.count("href") == 8 and "onclick" not in menu
+    assert menu.count("<a ") == 14 and menu.count("href") == 14 and "onclick" not in menu
     assert "style=" not in menu
-    assert menu.count('<span class="sr-only"> — قريبًا</span>') == 14
+    assert menu.count('<span class="sr-only"> — قريبًا</span>') == 11
     # ترتيبُ الروابط كترتيب البنود التي حلّت محلَّها
     positions = [menu.index(link) for link in links]
     assert positions == sorted(positions)

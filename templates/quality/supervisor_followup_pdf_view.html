@@ -6,7 +6,7 @@
 {% block main_class %}{% page_layout "detail" %}{% endblock %}
 
 {% block breadcrumbs %}
-{% include "components/breadcrumbs.html" with parent_url="/quality/supervisor-follow-ups/" parent_label="متابعة الأداء الإداري" current="نسخة PDF" %}
+{% include "components/breadcrumbs.html" with parent_url=form.list_url parent_label=form.section_title current="نسخة PDF" %}
 {% endblock %}
 
 {% block content %}

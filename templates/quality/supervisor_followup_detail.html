@@ -5,7 +5,7 @@
 {% block main_class %}{% page_layout "detail" %}{% endblock %}
 
 {% block breadcrumbs %}
-{% include "components/breadcrumbs.html" with parent_url="/quality/supervisor-follow-ups/" parent_label="متابعة الأداء الإداري" current="عرض المتابعة" %}
+{% include "components/breadcrumbs.html" with parent_url=form.list_url parent_label=form.section_title current="عرض المتابعة" %}
 {% endblock %}
 
 {% block content %}
@@ -48,9 +48,11 @@
   <p class="ui-note">الفترة المحسوبة: من {{ followup.period_start|date:"Y-m-d" }} إلى {{ followup.period_end|date:"Y-m-d" }}.</p>
 {% endsection_card %}
 
-{% section_card "بيانات المتابعة" icon="status_info" %}
+{% section_card form.info_title|default:"بيانات المتابعة" icon="status_info" %}
   <div class="supfu-counts">
     <p>اسم {{ form.staff_noun }}:<b>{{ followup.supervisor.full_name }}</b></p>
+    {% if form.has_department %}<p>القسم: <b>{{ department|default:"—" }}</b></p>{% endif %}
+    {% if form.has_follow_type %}<p>نوع المتابعة: <b>{% if followup.follow_type == "field" %}ميدانية{% elif followup.follow_type == "remote" %}{{ form.remote_label }}{% else %}—{% endif %}</b></p>{% endif %}
     <p>المتابِع: <b>{{ followup.follower.full_name }}</b></p>
     <p>اليوم: <b>{{ followup.follow_date|date:"l" }}</b></p>
     <p>التاريخ: <b>{{ followup.follow_date|date:"Y-m-d" }}</b></p>
@@ -63,14 +65,19 @@
 {% section_card "مؤشرات المتابعة" icon="checklist" flush=True %}
   <div class="table-wrap table-wrap-scroll">
     <table class="table" data-no-sort>
-      <thead><tr><th>م</th><th class="supfu-wide">مؤشرات المتابعة</th><th>متابعة تنفيذ المهام</th><th class="supfu-wide">{{ form.notes_header }}</th></tr></thead>
+      <thead><tr>{% if form.number_mode != "none" %}<th>م</th>{% endif %}{% if form.groups %}<th>{{ form.group_header }}</th>{% endif %}{% if form.goal_header %}<th class="supfu-wide">{{ form.goal_header }}</th>{% endif %}<th class="supfu-wide">{{ form.text_header }}</th><th>{{ form.task_header }}</th>{% if form.has_notes %}<th class="supfu-wide">{{ form.notes_header }}</th>{% endif %}</tr></thead>
       <tbody>
-        {% for number, text, score, evidence in rows %}
+        {% for number, text, score, evidence, cell in rows %}
         <tr>
-          <td>{{ number }}</td>
+          {% if form.number_mode == "item" %}<td>{{ number }}</td>{% endif %}
+          {% if cell %}
+            {% if form.number_mode == "group" %}<td rowspan="{{ cell.span }}">{{ cell.no }}</td>{% endif %}
+            <td rowspan="{{ cell.span }}">{{ cell.label }}</td>
+            {% if form.goal_header %}<td rowspan="{{ cell.span }}">{{ cell.goal }}</td>{% endif %}
+          {% endif %}
           <td>{{ text|linebreaksbr }}{% if evidence %}<p class="ui-note">{{ evidence }}</p>{% endif %}</td>
           <td>{% if score and score.rating %}{{ score.get_rating_display }}{% else %}—{% endif %}</td>
-          <td>{{ score.note }}</td>
+          {% if form.has_notes %}<td>{{ score.note }}</td>{% endif %}
         </tr>
         {% endfor %}
       </tbody>
@@ -78,6 +85,7 @@
   </div>
 {% endsection_card %}
 
+{% if form.has_strengths %}
 {% section_card "جوانب القوة" icon="document" %}
   <p>{{ followup.strengths|default:"—"|linebreaksbr }}</p>
 {% endsection_card %}
@@ -85,8 +93,10 @@
 {% section_card form.improvements_title icon="document" %}
   <p>{{ followup.improvements|default:"—"|linebreaksbr }}</p>
 {% endsection_card %}
+{% endif %}
 
-{% section_card "التوصيات" icon="document" %}
+{% section_card form.recommendations_title icon="document" %}
+  {% for line in form.guidance %}<p class="ui-note">{{ line }}</p>{% endfor %}
   <ol class="supfu-recs">
     {% for rec in recommendations %}
     <li>{{ rec.text }}</li>
@@ -95,6 +105,8 @@
     {% endfor %}
   </ol>
 {% endsection_card %}
+
+{% if form.footnote %}<p class="ui-note">{{ form.footnote }}</p>{% endif %}
 
 {% if followup.supervisor_comment %}
 {% section_card "تعليق الموظف" icon="document" %}
