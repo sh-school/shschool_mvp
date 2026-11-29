@@ -86,39 +86,6 @@ def reopen(request: HttpRequest, cycle_id: UUID) -> HttpResponse:
 
 @login_required
 @require_safe
-def progress(request: HttpRequest, cycle_id: UUID) -> HttpResponse:
-    """متابعةُ الإنجاز: المسؤولُ يرى الجميع، والمنسّقُ معلّمي قسمه قراءةً فقط."""
-    school = _school(request)
-    officer = selectors.is_officer(request.user, school)
-    teacher_ids = None if officer else selectors.coordinator_teacher_ids(request.user)
-    if not officer and not teacher_ids:
-        raise PermissionDenied
-    cycle = selectors.cycle_or_404(school, cycle_id)
-    return render(
-        request,
-        "parents/monthly/progress.html",
-        {
-            "cycle": cycle,
-            "officer": officer,
-            "loads": selectors.teacher_loads(school, teacher_ids, cycle),
-        },
-    )
-
-
-@login_required
-@require_POST
-def remind(request: HttpRequest, cycle_id: UUID) -> HttpResponse:
-    cycle = selectors.cycle_or_404(_officer_school(request), cycle_id)
-    try:
-        count = services.remind_incomplete(cycle)
-        messages.success(request, f"أُرسل التذكير إلى {count} من المعلمين.")
-    except services.MonthlyReportError as exc:
-        messages.error(request, str(exc))
-    return redirect("monthly_report_progress", cycle_id=cycle.pk)
-
-
-@login_required
-@require_safe
 def mine(request: HttpRequest) -> HttpResponse:
     school = _school(request)
     cycle = selectors.open_cycle(school)
