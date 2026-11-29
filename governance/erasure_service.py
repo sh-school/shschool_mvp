@@ -59,6 +59,7 @@ def _lazy_student_fk_models() -> list[tuple[Any, str, bool]]:
         GuardianContact,
         StudentAttendance,
     )
+    from parents.models import ParentReportLink
     from student_affairs.models import GuardianRequest, StudentActivity, StudentTransfer
     from student_info.models import StudentNote
     from wings.models import ConductProposal, ReturnLateSuggestion
@@ -98,6 +99,7 @@ def _lazy_student_fk_models() -> list[tuple[Any, str, bool]]:
             (PushSubscription, "user", False),  # اشتراكُ دفعٍ بجهازه (نقطةُ اتّصال)
             (UserNotificationPreference, "user", True),  # تفضيلاتُه
             (DeveloperMessage, "user", False),  # موضوعٌ ونصٌّ حرٌّ منه إلى المطوّر
+            (ParentReportLink, "student", False),  # رابطُ تقرير وليّ الأمر (W-20261129-001)
         ]
     )
     return _STUDENT_FK_MODELS
@@ -165,6 +167,7 @@ def _lazy_file_field_models() -> list[tuple[Any, str, str]]:
         return _FILE_FIELD_MODELS
 
     from operations.models import AbsenceExcuse, StudentAttendance
+    from parents.models import ParentReportLink
     from student_affairs.models import StudentActivity
 
     _FILE_FIELD_MODELS.extend(
@@ -172,6 +175,7 @@ def _lazy_file_field_models() -> list[tuple[Any, str, str]]:
             (StudentAttendance, "student", "excuse_file"),
             (AbsenceExcuse, "student", "document"),
             (StudentActivity, "student", "attachment"),
+            (ParentReportLink, "student", "file"),
         ]
     )
     return _FILE_FIELD_MODELS

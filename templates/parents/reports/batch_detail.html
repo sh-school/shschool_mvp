@@ -1,0 +1,68 @@
+{% extends "base/base.html" %}
+{% load ui icons %}
+
+{% block title %}{{ batch.title }}{% endblock %}
+
+{% block main_class %}{% page_layout "detail" %}{% endblock %}
+
+{% block breadcrumbs %}
+{% url 'parent_report_batches' as batches_url %}
+{% include "components/breadcrumbs.html" with parent_url=batches_url parent_label="تقارير أولياء الأمور" current=batch.title %}
+{% endblock %}
+
+{% block content %}
+<div class="exec-dash">
+  {% page_header batch.title icon="document" %}
+    {% if not batch.revoked_at %}
+    <form method="post" action="{% url 'parent_report_batch_xlsx' batch.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn-primary btn-sm" data-app-file>تنزيل ملف الروابط (Excel)</button>
+    </form>
+    <form method="post" action="{% url 'parent_report_batch_revoke' batch.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn-secondary btn-sm">إلغاء الدفعة كلِّها</button>
+    </form>
+    {% endif %}
+  {% endpage_header %}
+
+  {% section_card "الروابط" meta=links|length icon="checklist" flush=True empty="لا روابط في هذه الدفعة" %}{% if links %}
+    <div class="table-wrap table-wrap-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">الطالب</th>
+          <th scope="col">الشعبة</th>
+          <th scope="col">ينتهي في</th>
+          <th scope="col">أول فتح</th>
+          <th scope="col">آخر فتح</th>
+          <th scope="col">مرّات الفتح</th>
+          <th scope="col">الإجراء</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for link, group in links %}
+        <tr>
+          <td>{{ link.student.full_name }}</td>
+          <td>{{ group.short_label|default:"—" }}</td>
+          <td>{{ link.expires_at|date:"Y/m/d" }}</td>
+          <td>{{ link.first_opened_at|date:"Y/m/d H:i"|default:"—" }}</td>
+          <td>{{ link.last_opened_at|date:"Y/m/d H:i"|default:"—" }}</td>
+          <td class="col-num">{{ link.open_count }}</td>
+          <td>
+            {% if batch.revoked_at or link.revoked_at %}ملغى
+            {% else %}
+              {% if link.failed_attempts >= max_attempts %}مقفل{% endif %}
+              <form method="post" action="{% url 'parent_report_link_revoke' link.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="btn-secondary btn-sm">إلغاء</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  {% endif %}{% endsection_card %}
+</div>
+{% endblock %}

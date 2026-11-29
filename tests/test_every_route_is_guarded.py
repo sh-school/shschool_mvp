@@ -45,6 +45,16 @@ GUARDED_INSIDE = {
     "academic/assignments/<uuid:teacher_id>/department/": "_guard() — قدرةُ الإدخال/المراجعة/الاعتماد، ونطاقُ قسم المنسّق",
     "academic/assignments/<uuid:teacher_id>/preparation/": "_guard() — قدرةُ الإدخال/المراجعة/الاعتماد، ونطاقُ قسم المنسّق",
     "academic/assignments/<uuid:teacher_id>/<slug:action>/": "_guard() — قدرةُ الإدخال/المراجعة/الاعتماد، ونطاقُ قسم المنسّق",
+    **dict.fromkeys(
+        (
+            "parent-reports/",
+            "parent-reports/<uuid:batch_id>/",
+            "parent-reports/<uuid:batch_id>/revoke/",
+            "parent-reports/<uuid:batch_id>/xlsx/",
+            "parent-reports/links/<uuid:link_id>/revoke/",
+        ),
+        "developer_only — superuser أو مجموعة developers (تقاريرُ أولياء الأمور، W-20261129-001)",
+    ),
     "academic/assignments/row/<uuid:assignment_id>/periods/": "_guard() — قدرةُ الإدخال/المراجعة/الاعتماد، ونطاقُ قسم المنسّق",
     "academic/assignments/row/<uuid:assignment_id>/double/": "_guard() — قدرةُ الإدخال/المراجعة/الاعتماد، ونطاقُ قسم المنسّق",
     "academic/assignments/row/<uuid:assignment_id>/parallel/": "_guard() — قدرةُ الإدخال/المراجعة/الاعتماد، ونطاقُ قسم المنسّق",

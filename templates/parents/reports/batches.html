@@ -1,0 +1,61 @@
+{% extends "base/base.html" %}
+{% load ui icons %}
+
+{% block title %}تقارير أولياء الأمور{% endblock %}
+
+{% block main_class %}{% page_layout "form" %}{% endblock %}
+
+{% block breadcrumbs %}
+{% include "components/breadcrumbs.html" with current="تقارير أولياء الأمور" %}
+{% endblock %}
+
+{% block content %}
+<div class="exec-dash">
+  {% page_header "تقارير أولياء الأمور" subtitle="رابطٌ خاصٌّ لكلّ طالب يفتح تقريره بلا حساب — المنصّة لا ترسل رسائل" icon="document" %}{% endpage_header %}
+
+  {% if summary %}
+  <div class="ui-kpis" role="list" aria-label="نتيجة الرفع">
+    {% kpi "ملفّاتٌ مطابقة" summary.matched tone="green" %}
+    {% kpi "روابطُ جديدة" summary.created %}
+    {% kpi "ملفّاتٌ غير مطابقة" summary.unmatched tone="amber" %}
+    {% kpi "طلابٌ بلا هاتف وليّ أمر" summary.without_phone tone="amber" %}
+  </div>
+  {% endif %}
+
+  {% section_card "رفعُ دفعة" icon="document" %}
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      {% field "title" "عنوان الدفعة" required=True maxlength="120" %}
+      {% field "archive" "ملف ZIP (اسمُ كلّ ملف PDF هو الرقم الشخصي للطالب)" type="file" required=True accept=".zip" %}
+      <button type="submit" class="btn-primary btn-sm">رفعُ الدفعة</button>
+    </form>
+  {% endsection_card %}
+
+  {% section_card "الدفعات" meta=batches|length icon="checklist" flush=True empty="لم تُرفع دفعةٌ بعد" %}{% if batches %}
+    <div class="table-wrap table-wrap-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">العنوان</th>
+          <th scope="col">الروابط</th>
+          <th scope="col">فُتحت</th>
+          <th scope="col">التاريخ</th>
+          <th scope="col">الحالة</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for batch in batches %}
+        <tr>
+          <td><a href="{% url 'parent_report_batch' batch.pk %}">{{ batch.title }}</a></td>
+          <td class="col-num">{{ batch.link_total }}</td>
+          <td class="col-num">{{ batch.opened_total }}</td>
+          <td><time datetime="{{ batch.created_at|date:'c' }}">{{ batch.created_at|date:"Y/m/d H:i" }}</time></td>
+          <td>{% if batch.revoked_at %}ملغاة{% else %}سارية{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  {% endif %}{% endsection_card %}
+</div>
+{% endblock %}
