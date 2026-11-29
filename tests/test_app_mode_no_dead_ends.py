@@ -67,6 +67,7 @@ FILE_VIEWS_OUTSIDE_CONVENTION = {
     "academic_management:quiz_reports",
     "absence_followup_print",  # صفحةُ معاينةٍ داخل المنصّة؛ الملفُّ بـ`?format=pdf` (نمطٌ أعلاه)
     "observation_pdf_view",  # صفحةٌ عارضة؛ ذكرُ الترويسة في وثيقتها لا في شيفرتها
+    "parent_report_open",  # يُفتح من رسالةٍ خارج المنصّة في متصفّح وليّ الأمر؛ لا رابطَ له في القوالب
     "serve_db_file",  # الملفّاتُ المخزَّنة: `.file.url` (نمطٌ أعلاه)
     "docs_viewer:asset",  # صورةٌ مضمَّنةٌ بـ<img src> داخل محتوى md — لا رابطَ نقرٍ ولا طريقَ مسدود
     "student_affairs:protected_media",  # نمطٌ أعلاه

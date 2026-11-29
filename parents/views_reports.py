@@ -15,6 +15,7 @@ from core.audit_export import log_export
 from core.developer_access import developer_only
 from core.export_utils import excel_to_response, generate_export_filename
 from core.models import School
+from core.pdf_utils import content_disposition
 from core.ratelimit_safe import ratelimit
 
 from . import report_selectors, report_services
@@ -123,8 +124,9 @@ def report_open(request: HttpRequest, token: str) -> HttpResponse:
     if link is None:
         return _page(request)
     report_services.record_open(link)
+    log_export(request, "parents.report_link_open", rows=1, object_id=str(link.pk))
     # يمرّ عبر الخادم: لا رابطَ تخزينٍ مباشرٌ يخرج إلى المتصفّح. والملفُّ محدودُ الحجم عند الرفع.
     with link.file.open("rb") as handle:
         response = HttpResponse(handle.read(), content_type="application/pdf")
-    response["Content-Disposition"] = 'inline; filename="report.pdf"'
+    response["Content-Disposition"] = content_disposition("report.pdf", as_attachment=False)
     return _private(response)

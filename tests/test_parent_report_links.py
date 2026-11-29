@@ -12,7 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 from openpyxl import load_workbook
 
-from core.models import ParentStudentLink, StudentEnrollment
+from core.models import AuditLog, ParentStudentLink, StudentEnrollment
 from parents.models import ParentReportBatch, ParentReportLink
 
 from .conftest import ClassGroupFactory, MembershipFactory, RoleFactory, UserFactory
@@ -142,6 +142,8 @@ def test_valid_token_streams_pdf_directly_and_records_time(client, link):
     assert "Location" not in response
     link.refresh_from_db()
     assert link.open_count == 1 and link.first_opened_at and link.last_opened_at
+    entry = AuditLog.objects.get(action="export", object_id=str(link.pk))
+    assert entry.changes["kind"] == "parents.report_link_open" and entry.user is None
 
 
 def test_every_open_is_counted(client, link):
