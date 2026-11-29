@@ -1,0 +1,42 @@
+{% extends "base/base.html" %}
+{% load ui %}
+
+{% block title %}دورات التقرير الشهري{% endblock %}
+{% block main_class %}{% page_layout "form" %}{% endblock %}
+{% block breadcrumbs %}{% include "components/breadcrumbs.html" with current="دورات التقرير الشهري" %}{% endblock %}
+
+{% block content %}
+<div class="exec-dash">
+  {% page_header "دورات التقرير الشهري" subtitle="فتح الدورة وإغلاقها ومتابعة الإنجاز" icon="document" %}{% endpage_header %}
+
+  {% section_card "فتح دورة" icon="document" %}
+    <form method="post">
+      {% csrf_token %}
+      {% field "month" "الشهر" type="month" required=True %}
+      {% field "period_line" "سطر الفترة" required=True maxlength="160" %}
+      {% field "closes_at" "موعد الإغلاق" type="datetime-local" required=True %}
+      <button type="submit" class="btn-primary btn-sm">فتح الدورة</button>
+    </form>
+  {% endsection_card %}
+
+  {% for cycle in cycles %}
+    {% section_card cycle.period_line icon="checklist" %}
+      <p>{{ cycle.month|date:"Y/m" }} — {% if cycle.is_open %}مفتوحة حتى {{ cycle.closes_at|date:"Y/m/d H:i" }}{% else %}مغلقة{% endif %}</p>
+      <p><a href="{% url 'monthly_report_progress' cycle.pk %}" class="btn-secondary btn-sm">متابعة الإنجاز</a></p>
+      {% if cycle.is_open %}
+        <form method="post" action="{% url 'monthly_report_close' cycle.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="btn-secondary btn-sm">إغلاق الدورة</button>
+        </form>
+      {% else %}
+        <form method="post" action="{% url 'monthly_report_reopen' cycle.pk %}">
+          {% csrf_token %}
+          <label class="form-label" for="reopen-{{ cycle.pk }}">موعد الإغلاق الجديد</label>
+          <input class="form-control" type="datetime-local" name="closes_at" id="reopen-{{ cycle.pk }}" required>
+          <button type="submit" class="btn-secondary btn-sm">إعادة فتح</button>
+        </form>
+      {% endif %}
+    {% endsection_card %}
+  {% endfor %}
+</div>
+{% endblock %}

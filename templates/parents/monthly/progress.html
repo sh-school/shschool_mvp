@@ -1,0 +1,40 @@
+{% extends "base/base.html" %}
+{% load ui %}
+
+{% block title %}إنجاز التقرير الشهري{% endblock %}
+{% block main_class %}{% page_layout "list" %}{% endblock %}
+{% block breadcrumbs %}{% include "components/breadcrumbs.html" with current="إنجاز التقرير الشهري" %}{% endblock %}
+
+{% block content %}
+<div class="exec-dash">
+  {% page_header "إنجاز التقرير الشهري" subtitle=cycle.period_line icon="trend" %}
+    {% if officer and cycle.is_open %}
+    <form method="post" action="{% url 'monthly_report_remind' cycle.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn-primary btn-sm">تذكير من لم يكمل</button>
+    </form>
+    {% endif %}
+  {% endpage_header %}
+
+  {% section_card "المعلمون" icon="checklist" flush=True empty="لا إسناد" %}{% if loads %}
+    <div class="table-wrap table-wrap-scroll">
+    <table>
+      <thead>
+        <tr><th scope="col">المعلم</th><th scope="col">الشعبة</th><th scope="col">المادة</th><th scope="col">الإنجاز</th><th scope="col">الحالة</th></tr>
+      </thead>
+      <tbody>
+        {% for load in loads %}
+        <tr class="grade-tint grade-{{ load.class_group.grade|lower }}">
+          <td>{{ load.teacher.full_name }}</td>
+          <td>{{ load.class_group }}</td>
+          <td>{{ load.subject.name_ar }}</td>
+          <td class="col-num">{{ load.percent }}% ({{ load.done }}/{{ load.total }})</td>
+          <td>{% if load.complete %}أكمل{% else %}لم يكمل{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  {% endif %}{% endsection_card %}
+</div>
+{% endblock %}

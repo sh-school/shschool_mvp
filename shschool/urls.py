@@ -61,6 +61,7 @@ urlpatterns = [
     path("api/v1/", include("api.urls", namespace="api_v1")),
     # تقاريرُ أولياء الأمور: صفحةُ المطوّر والرابطُ العامّ `r/<رمز>/` (W-20261129-001)
     path("", include("parents.urls_reports")),
+    path("monthly-report/", include("parents.urls_monthly")),
     # ✅ v5: وحدة كنترول الاختبارات
     path("exam-control/", include("exam_control.urls", namespace="exam_control")),
     # ✅ v5: خرق البيانات PDPPL 72h
