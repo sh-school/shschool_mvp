@@ -1,8 +1,7 @@
-"""شاشاتُ «تقارير أولياء الأمور» للمطوّر وحدَه، والرابطُ العامّ `/r/<رمز>/` (W-20261129-001)."""
+"""شاشاتُ «تقارير أولياء الأمور» للمطوّر وحدَه، والرابطُ العامّ `/r/<رمز>/` (W-20261129-001/002)."""
 
 from __future__ import annotations
 
-from typing import Any
 from uuid import UUID
 
 from django.contrib import messages
@@ -10,12 +9,13 @@ from django.core.exceptions import PermissionDenied
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
-from django.views.decorators.http import require_http_methods, require_POST
+from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
 from core.audit_export import log_export
 from core.developer_access import developer_only
 from core.export_utils import excel_to_response, generate_export_filename
 from core.models import School
+from core.pdf_utils import content_disposition
 from core.ratelimit_safe import ratelimit
 
 from . import report_selectors, report_services
@@ -60,7 +60,6 @@ def report_batch_detail(request: HttpRequest, batch_id: UUID) -> HttpResponse:
         {
             "batch": batch,
             "links": report_selectors.batch_links(batch),
-            "max_attempts": report_services.MAX_ATTEMPTS,
         },
     )
 
@@ -110,25 +109,24 @@ def _private(response: HttpResponse) -> HttpResponse:
     return response
 
 
-def _page(request: HttpRequest, status: int = 200, **context: Any) -> HttpResponse:
-    return _private(render(request, "parents/reports/open.html", context, status=status))
+def _page(request: HttpRequest, status: int = 404) -> HttpResponse:
+    return _private(render(request, "parents/reports/open.html", status=status))
 
 
-@require_http_methods(["GET", "POST"])
-@ratelimit(key="ip", rate="30/m", method=["GET", "POST"], block=True)
+@require_safe
+@ratelimit(key="ip", rate="30/m", method=["GET"], block=True)
 def report_open(request: HttpRequest, token: str) -> HttpResponse:
-    """الرمزُ الخاطئُ والملغى والمنتهي جوابٌ واحدٌ لا يميّز بينها ولا يعرض شيئاً."""
+    """الرابطُ الصالحُ يعرض الملفَّ مباشرةً (inline) بلا إدخالِ أرقام.
+
+    الرمزُ الخاطئُ والملغى والمنتهي جوابٌ واحدٌ لا يميّز بينها ولا يعرض شيئاً.
+    """
     link = report_services.find_open_link(token)
     if link is None:
-        return _page(request, status=404, state="gone")
-    if report_services.is_locked(link):
-        return _page(request, status=403, state="locked")
-    if request.method != "POST":
-        return _page(request, state="form")
-    if not report_services.verify_and_open(link, request.POST.get("digits", "")):
-        if report_services.is_locked(link):
-            return _page(request, status=403, state="locked")
-        return _page(request, state="form", wrong=True)
+        return _page(request)
+    report_services.record_open(link)
+    log_export(request, "parents.report_link_open", rows=1, object_id=str(link.pk))
     # يمرّ عبر الخادم: لا رابطَ تخزينٍ مباشرٌ يخرج إلى المتصفّح. والملفُّ محدودُ الحجم عند الرفع.
     with link.file.open("rb") as handle:
-        return _private(HttpResponse(handle.read(), content_type="application/pdf"))
+        response = HttpResponse(handle.read(), content_type="application/pdf")
+    response["Content-Disposition"] = content_disposition("report.pdf", as_attachment=False)
+    return _private(response)

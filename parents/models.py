@@ -73,7 +73,6 @@ class ParentReportLink(models.Model):
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاريخ الإنشاء")
     expires_at = models.DateTimeField(verbose_name="ينتهي في")
     revoked_at = models.DateTimeField(null=True, blank=True, verbose_name="تاريخ الإلغاء")
-    failed_attempts = models.PositiveSmallIntegerField(default=0, verbose_name="المحاولات الخاطئة")
     first_opened_at = models.DateTimeField(null=True, blank=True, verbose_name="أول فتح")
     last_opened_at = models.DateTimeField(null=True, blank=True, verbose_name="آخر فتح")
     open_count = models.PositiveIntegerField(default=0, verbose_name="مرات الفتح")
