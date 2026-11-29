@@ -44,10 +44,10 @@
   {% if form.has_year %}<p>العام الأكاديمي <bdi dir="ltr">{{ year|slice:":4" }} / {{ year|slice:"-4:" }}</bdi></p>{% endif %}
 </div>
 
-{% if form.academic %}{% include "quality/_supfu_pdf_academic.html" %}{% else %}
+{% if form.academic %}{% include "quality/pdf/_supfu_pdf_academic.html" %}{% else %}
 {% if form.who_first %}{% include "quality/_supfu_pdf_who.html" %}{% endif %}
 
-{% include "quality/_supfu_pdf_previous.html" %}
+{% include "quality/pdf/_supfu_pdf_previous.html" %}
 
 {% if not form.who_first %}{% include "quality/_supfu_pdf_who.html" %}{% endif %}
 
