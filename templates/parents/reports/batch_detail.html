@@ -51,7 +51,6 @@
           <td>
             {% if batch.revoked_at or link.revoked_at %}ملغى
             {% else %}
-              {% if link.failed_attempts >= max_attempts %}مقفل{% endif %}
               <form method="post" action="{% url 'parent_report_link_revoke' link.pk %}">
                 {% csrf_token %}
                 <button type="submit" class="btn-secondary btn-sm">إلغاء</button>

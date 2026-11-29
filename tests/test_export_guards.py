@@ -36,6 +36,8 @@ SYNC_ONLY_KINDS = frozenset(
         "operations.absence_report_view",
         # روابطُ تقارير أولياء الأمور (W-20261129-001): للمطوّر وحدَه ولا يُخزَّن (يحمل هواتفَ ورموزاً)، فلا مهمّةَ خلفيّةً تحفظ ملفَّه.
         "parents.report_links_xlsx",
+        # أثرُ فتحِ وليّ الأمر لملفٍّ مخزَّنٍ سلفاً (W-20261129-002): لا توليدَ فيه، فلا مهمّةَ خلفيّة.
+        "parents.report_link_open",
         # استمارةُ إذنٍ واحدة (صفحةٌ واحدة) — متزامنةٌ بلا قياس p95 بعدُ.
         "wings.exit_permit_pdf",
         "wings.ministry_pdf",

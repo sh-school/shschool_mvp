@@ -1,4 +1,4 @@
-"""الكتابةُ في «تقارير أولياء الأمور»: رفعُ الدفعة، والتحقّقُ من وليّ الأمر، والإلغاء (W-20261129-001).
+"""الكتابةُ في «تقارير أولياء الأمور»: رفعُ الدفعة، وفتحُ الرابط، والإلغاء (W-20261129-001/002).
 
 لا يُكتب في السجلّات رقمٌ شخصيّ ولا هاتف ولا اسمُ ملفٍّ من الـZIP (اسمُه الرقمُ الشخصيّ).
 """
@@ -6,7 +6,6 @@
 from __future__ import annotations
 
 import hashlib
-import hmac
 import secrets
 import zipfile
 from dataclasses import dataclass
@@ -15,7 +14,7 @@ from pathlib import PurePosixPath
 from typing import IO, Any
 
 from django.core.files.base import ContentFile
-from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
 
 from core.models import CustomUser, School
@@ -24,7 +23,6 @@ from .models import ParentReportBatch, ParentReportLink
 from .report_selectors import enrolled_students_by_national_id, parent_phones_by_student
 
 LINK_LIFETIME = timedelta(days=30)
-MAX_ATTEMPTS = 5
 MAX_FILES = 3000
 MAX_FILE_BYTES = 5 * 1024 * 1024
 MAX_TOTAL_BYTES = 600 * 1024 * 1024
@@ -150,45 +148,23 @@ def upload_batch(school: School, title: str, upload: IO[bytes], user: Any) -> Up
 
 def find_open_link(token: str) -> ParentReportLink | None:
     """الرابطُ الصالحُ وحدَه: موجودٌ ولم يُلغَ هو ولا دفعتُه ولم ينتهِ."""
-    return (
-        ParentReportLink.objects.select_related("student", "school")
-        .filter(
-            token=token,
-            revoked_at__isnull=True,
-            batch__revoked_at__isnull=True,
-            expires_at__gt=timezone.now(),
-        )
-        .first()
+    return ParentReportLink.objects.filter(
+        token=token,
+        revoked_at__isnull=True,
+        batch__revoked_at__isnull=True,
+        expires_at__gt=timezone.now(),
+    ).first()
+
+
+def record_open(link: ParentReportLink) -> None:
+    """يسجّل وقتَ الفتح؛ الزيادةُ بتعبيرٍ في قاعدة البيانات فلا يضيع عدٌّ مع فتحاتٍ متزامنة."""
+    now = timezone.now()
+    ParentReportLink.objects.filter(pk=link.pk, first_opened_at__isnull=True).update(
+        first_opened_at=now
     )
-
-
-def is_locked(link: ParentReportLink) -> bool:
-    return link.failed_attempts >= MAX_ATTEMPTS
-
-
-def verify_and_open(link: ParentReportLink, digits: str) -> bool:
-    """يقارن آخرَ أربعة أرقامٍ ويعدّ الخطأ؛ والصفُّ مقفولٌ في المعاملة فلا تتخطّى طلباتٌ متزامنةٌ الحدّ."""
-    expected = (link.student.get_national_id_decrypted() or "")[-4:]
-    given = digits.strip().translate(_DIGITS)
-    with transaction.atomic():
-        row = ParentReportLink.objects.select_for_update().get(pk=link.pk)
-        if is_locked(row):
-            link.failed_attempts = row.failed_attempts
-            return False
-        if len(expected) != 4 or not hmac.compare_digest(given.encode(), expected.encode()):
-            row.failed_attempts += 1
-            row.save(update_fields=["failed_attempts"])
-            link.failed_attempts = row.failed_attempts
-            return False
-        now = timezone.now()
-        row.failed_attempts = 0
-        row.first_opened_at = row.first_opened_at or now
-        row.last_opened_at = now
-        row.open_count += 1
-        row.save(
-            update_fields=["failed_attempts", "first_opened_at", "last_opened_at", "open_count"]
-        )
-    return True
+    ParentReportLink.objects.filter(pk=link.pk).update(
+        last_opened_at=now, open_count=F("open_count") + 1
+    )
 
 
 def revoke_batch(batch: ParentReportBatch) -> None:

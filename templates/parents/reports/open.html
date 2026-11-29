@@ -1,7 +1,7 @@
 {% load static brand_tags assets %}<!DOCTYPE html>
 {% comment %}
-صفحةُ وليّ الأمر العامّة (W-20261129-001): قائمةٌ بذاتها بلا قاعدة المنصّة ولا عاملِ خدمةٍ ولا تخزين،
-ولا تعرض اسمَ الطالب ولا أيَّ بيانٍ عنه.
+صفحةُ وليّ الأمر العامّة (W-20261129-001/002): لا تظهر إلّا حين لا يصلح الرابط (خاطئ أو ملغى أو منتهٍ)،
+وهي قائمةٌ بذاتها بلا قاعدة المنصّة ولا عاملِ خدمةٍ ولا تخزين، ولا تعرض اسمَ الطالب ولا أيَّ بيانٍ عنه.
 {% endcomment %}
 <html lang="ar" dir="rtl">
 <head>
@@ -20,22 +20,7 @@
       <h1 class="login-school-name">تقرير أداء الطالب</h1>
     </div>
     <div class="login-card-body">
-      {% if state == "gone" %}
-        <p role="alert">هذا الرابط غير متاح. تواصل مع إدارة المدرسة.</p>
-      {% elif state == "locked" %}
-        <p role="alert">أُقفل هذا الرابط بعد محاولاتٍ خاطئة. تواصل مع إدارة المدرسة.</p>
-      {% else %}
-        <form method="post" autocomplete="off" class="space-y-4">
-          {% csrf_token %}
-          {% if wrong %}<p class="field-error" role="alert">الأرقام غير صحيحة.</p>{% endif %}
-          <div>
-            <label class="form-label" for="digits">آخر 4 أرقام من الرقم الشخصي للطالب</label>
-            <input type="text" id="digits" name="digits" class="login-input" required
-                   inputmode="numeric" maxlength="4" minlength="4" dir="ltr">
-          </div>
-          <button type="submit" class="login-btn">عرض التقرير</button>
-        </form>
-      {% endif %}
+      <p role="alert">هذا الرابط غير متاح. تواصل مع إدارة المدرسة.</p>
     </div>
   </main>
 </body>
