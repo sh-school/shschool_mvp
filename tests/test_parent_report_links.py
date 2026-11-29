@@ -223,7 +223,9 @@ def test_non_developer_gets_403_on_upload_and_export(client, school, link, role)
     assert client.get(reverse("parent_report_batch", args=[batch])).status_code == 403
 
 
-def test_excel_has_grade_sheets_arabic_rows_and_no_phone_sheet(client, developer, link):
+def test_excel_has_grade_sheets_arabic_rows_and_no_phone_sheet(client, developer, school, link):
+    school.name = "مدرسة الشحانية الإعدادية الثانوية للبنين"
+    school.save(update_fields=["name"])
     client.force_login(developer)
 
     response = client.post(reverse("parent_report_batch_xlsx", args=[link.batch_id]))

@@ -11,20 +11,20 @@ from typing import Any
 from django.utils import timezone
 
 from core.excel_safety import safe_append
-from core.export_utils import autofit_columns, excel_table_styles
+from core.export_utils import apply_print_footer, autofit_columns, excel_table_styles
 
 from .models import ParentReportBatch
 from .report_selectors import GRADES, batch_links, parent_phones_by_student
 
 HEADERS = ["اسم الطالب", "الشعبة", "هاتف ولي الأمر", "الرابط", "نص الرسالة"]
 NO_PHONE_SHEET = "بلا هاتف"
-SCHOOL_LINE = "مدرسة الشحانية الإعدادية الثانوية للبنين"
 
 
-def message_text(student_name: str, url: str) -> str:
+def message_text(student_name: str, url: str, school_name: str) -> str:
+    # سطرُ المدرسة من سجلّها لا مثبَّتاً: المنصّةُ متعدّدةُ المدارس.
     return (
         f"ولي أمر الطالب {student_name} المحترم، تقرير أداء ابنكم لشهر نوفمبر 2026: {url}\n"
-        f"{SCHOOL_LINE}"
+        f"{school_name}"
     )
 
 
@@ -77,7 +77,7 @@ def build_links_workbook(
             continue
         url = url_for(link.token)
         name = link.student.full_name
-        message = message_text(name, url)
+        message = message_text(name, url, batch.school.name)
         numbers = phones.get(link.student_id, [])
         for phone in numbers:
             # الهاتفُ بلا «+»: بادئتُه رمزُ صيغةٍ يحيّده الكاتبُ المركزيّ بفاصلةٍ تفسد الرقم.
@@ -91,4 +91,5 @@ def build_links_workbook(
 
     for sheet in workbook.worksheets:
         _style(sheet)
+    apply_print_footer(workbook, batch.school)
     return workbook, rows
