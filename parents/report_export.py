@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import date
 from typing import Any
 
 from django.utils import timezone
@@ -20,10 +21,32 @@ HEADERS = ["اسم الطالب", "الشعبة", "هاتف ولي الأمر", 
 NO_PHONE_SHEET = "بلا هاتف"
 
 
-def message_text(student_name: str, url: str, school_name: str) -> str:
+ARABIC_MONTHS = (
+    "يناير",
+    "فبراير",
+    "مارس",
+    "أبريل",
+    "مايو",
+    "يونيو",
+    "يوليو",
+    "أغسطس",
+    "سبتمبر",
+    "أكتوبر",
+    "نوفمبر",
+    "ديسمبر",
+)
+#: شهرُ الدفعات المرفوعة قبل حفظ الشهر مع الدفعة.
+LEGACY_MONTH = date(2026, 11, 1)
+
+
+def month_label(month: date) -> str:
+    return f"{ARABIC_MONTHS[month.month - 1]} {month.year}"
+
+
+def message_text(student_name: str, url: str, school_name: str, month: date) -> str:
     # سطرُ المدرسة من سجلّها لا مثبَّتاً: المنصّةُ متعدّدةُ المدارس.
     return (
-        f"ولي أمر الطالب {student_name} المحترم، تقرير أداء ابنكم لشهر نوفمبر 2026: {url}\n"
+        f"ولي أمر الطالب {student_name} المحترم، تقرير أداء ابنكم لشهر {month_label(month)}: {url}\n"
         f"{school_name}"
     )
 
@@ -77,7 +100,7 @@ def build_links_workbook(
             continue
         url = url_for(link.token)
         name = link.student.full_name
-        message = message_text(name, url, batch.school.name)
+        message = message_text(name, url, batch.school.name, batch.report_month or LEGACY_MONTH)
         numbers = phones.get(link.student_id, [])
         for phone in numbers:
             # الهاتفُ بلا «+»: بادئتُه رمزُ صيغةٍ يحيّده الكاتبُ المركزيّ بفاصلةٍ تفسد الرقم.

@@ -1,0 +1,62 @@
+{% extends "base/base.html" %}
+{% load ui %}
+
+{% block title %}اعتماد التقرير الشهري{% endblock %}
+{% block main_class %}{% page_layout "list" %}{% endblock %}
+{% block breadcrumbs %}{% include "components/breadcrumbs.html" with current="اعتماد التقرير الشهري" %}{% endblock %}
+
+{% block content %}
+<div class="exec-dash">
+  {% page_header "اعتماد التقرير الشهري" subtitle=cycle.period_line icon="document" %}{% endpage_header %}
+
+  {% section_card "النواقص" icon="checklist" flush=True empty="اكتمل الرصد" %}{% if missing %}
+    <div class="table-wrap table-wrap-scroll">
+    <table>
+      <thead>
+        <tr><th scope="col">المعلم</th><th scope="col">الشعبة</th><th scope="col">المادة</th><th scope="col">المرصود</th></tr>
+      </thead>
+      <tbody>
+        {% for load in missing %}
+        <tr class="grade-tint grade-{{ load.class_group.grade|lower }}">
+          <td>{{ load.teacher.full_name }}</td>
+          <td>{{ load.class_group }}</td>
+          <td>{{ load.subject.name_ar }}</td>
+          <td class="col-num">{{ load.done }}/{{ load.total }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  {% endif %}{% endsection_card %}
+
+  {% section_card "معاينة تقرير" icon="document" empty="لا طلبة" %}{% if students %}
+    <form method="get" action="{% url 'monthly_report_preview' cycle.pk %}">
+      <label class="form-label" for="preview-student">الطالب</label>
+      <select class="form-control" name="student" id="preview-student" required>
+        {% for report in students %}<option value="{{ report.student_id }}">{{ report.name }} — {{ report.class_label }}</option>{% endfor %}
+      </select>
+      <button type="submit" class="btn-secondary btn-sm">معاينة</button>
+    </form>
+  {% endif %}{% endsection_card %}
+
+  {% section_card "الاعتماد والروابط" icon="checklist" %}
+    {% if cycle.approved_at %}
+      <p>اعتمدت في {{ cycle.approved_at|date:"Y/m/d H:i" }} — {% if cycle.generated_at %}اكتمل التوليد{% else %}يجري التوليد، حدث الصفحة بعد قليل{% endif %}</p>
+      {% if cycle.failed_count %}<p>تعذر توليد {{ cycle.failed_count }} من التقارير — أعد التوليد.</p>{% endif %}
+      {% if cycle.generated_at %}
+      <form method="post" action="{% url 'monthly_report_xlsx' cycle.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="btn-primary btn-sm" data-app-file>تنزيل ملف الروابط (Excel)</button>
+      </form>
+      {% endif %}
+    {% endif %}
+    <form method="post" action="{% url 'monthly_report_approve' cycle.pk %}">
+      {% csrf_token %}
+      {% if missing %}
+      <label class="form-label"><input type="checkbox" name="ack_missing" value="1" required> أعلم أن المواد غير المرصودة تظهر «—» في التقارير</label>
+      {% endif %}
+      <button type="submit" class="btn-secondary btn-sm">{% if cycle.approved_at %}إعادة التوليد{% else %}اعتماد وتوليد التقارير{% endif %}</button>
+    </form>
+  {% endsection_card %}
+</div>
+{% endblock %}

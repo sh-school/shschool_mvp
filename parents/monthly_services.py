@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterable
 from datetime import date, datetime
 from typing import Any
@@ -19,8 +20,20 @@ from core import capability_grants
 from core.models import School
 from notifications.models import InAppNotification
 
-from .models import MonthlyReportCycle, MonthlyReportEntry
-from .monthly_selectors import CAPABILITY, Load, open_cycle, teacher_loads
+from . import report_services
+from .models import MonthlyReportCycle, MonthlyReportEntry, ParentReportBatch
+from .monthly_pdf import report_pdf
+from .monthly_selectors import (
+    CAPABILITY,
+    Load,
+    missing_loads,
+    open_cycle,
+    student_reports,
+    teacher_loads,
+)
+from .report_export import month_label
+
+logger = logging.getLogger(__name__)
 
 
 class MonthlyReportError(Exception):
@@ -88,7 +101,74 @@ def reopen_cycle(cycle: MonthlyReportCycle, closes_raw: str) -> None:
             raise MonthlyReportError("توجد دورةٌ أخرى مفتوحة — أغلقها أوّلًا.")
         cycle.closed_at = None
         cycle.closes_at = closes_at
-        cycle.save(update_fields=["closed_at", "closes_at"])
+        # إعادةُ الفتح تُسقط الاعتماد؛ دفعةُ الروابط تبقى فلا تتكرّر عند إعادة التوليد.
+        cycle.approved_at = None
+        cycle.approved_by = None
+        cycle.generated_at = None
+        cycle.save(
+            update_fields=["closed_at", "closes_at", "approved_at", "approved_by", "generated_at"]
+        )
+
+
+def _links_batch(cycle: MonthlyReportCycle, by: Any) -> ParentReportBatch:
+    """دفعةُ روابط الدورة: القائمةُ نفسُها ما لم تُلغَ، وإلا دفعةٌ بعنوانٍ غيرِ مستعمَل."""
+    if cycle.batch is not None and cycle.batch.revoked_at is None:
+        return cycle.batch
+    base = f"التقرير الشهري — {month_label(cycle.month)}"
+    title, number = base, 1
+    while ParentReportBatch.objects.filter(school=cycle.school, title=title).exists():
+        number += 1
+        title = f"{base} ({number})"
+    return ParentReportBatch.objects.create(
+        school=cycle.school, title=title, created_by=by, report_month=cycle.month
+    )
+
+
+def approve_cycle(cycle: MonthlyReportCycle, by: Any, ack_missing: bool) -> None:
+    """الاعتمادُ (أو إعادةُ التوليد): للمغلقة وحدَها، والنواقصُ تحتاج إقراراً، والتوليدُ في الخلفيّة."""
+    from .tasks import generate_monthly_reports
+
+    with transaction.atomic():
+        MonthlyReportCycle.objects.select_for_update().get(pk=cycle.pk)
+        cycle.refresh_from_db()
+        if cycle.is_open:
+            raise MonthlyReportError("أغلق الدورة قبل الاعتماد.")
+        if not ack_missing and missing_loads(cycle.school, cycle):
+            raise MonthlyReportError("توجد مواد غير مرصودة — أقر بظهورها «—» قبل الاعتماد.")
+        cycle.batch = _links_batch(cycle, by)
+        cycle.approved_at = timezone.now()
+        cycle.approved_by = by
+        cycle.generated_at = None
+        cycle.failed_count = 0
+        cycle.save(
+            update_fields=["batch", "approved_at", "approved_by", "generated_at", "failed_count"]
+        )
+        args = (str(cycle.pk), str(cycle.school_id))
+        transaction.on_commit(lambda: generate_monthly_reports.delay(*args))
+
+
+def generate_reports(cycle: MonthlyReportCycle) -> int:
+    """ملفٌّ ورابطٌ لكلّ طالب؛ إعادتُه آمنة: الرابطُ واحدٌ لكلّ (دفعة، طالب)."""
+    batch = cycle.batch
+    if cycle.approved_at is None or batch is None:
+        raise MonthlyReportError("لا توليد قبل الاعتماد.")
+    done = failed = 0
+    for report, student in student_reports(cycle):
+        try:
+            data = report_pdf(cycle, report)
+        except Exception:  # noqa: BLE001 — طالبٌ واحدٌ لا يوقف البقيّة؛ العددُ يظهر للمسؤول
+            logger.exception("تعذّر توليد تقرير شهريّ في الدورة %s", cycle.pk)
+            failed += 1
+            continue
+        with transaction.atomic():
+            ParentReportBatch.objects.select_for_update().get(pk=batch.pk)
+            link = batch.links.filter(student=student).first()
+            report_services.store_report(batch, student, data, link)
+        done += 1
+    cycle.generated_at = timezone.now()
+    cycle.failed_count = failed
+    cycle.save(update_fields=["generated_at", "failed_count"])
+    return done
 
 
 def _locked_open(cycle: MonthlyReportCycle) -> None:

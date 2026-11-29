@@ -26,6 +26,7 @@
     <form method="post" enctype="multipart/form-data">
       {% csrf_token %}
       {% field "title" "عنوان الدفعة" required=True maxlength="120" %}
+      {% field "month" "شهر التقرير (الفارغ = الشهر الحالي)" type="month" %}
       {% field "archive" "ملف ZIP (اسمُ كلّ ملف PDF هو الرقم الشخصي للطالب)" type="file" required=True accept=".zip" %}
       <button type="submit" class="btn-primary btn-sm">رفعُ الدفعة</button>
     </form>

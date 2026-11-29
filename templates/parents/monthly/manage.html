@@ -22,7 +22,8 @@
   {% for cycle in cycles %}
     {% section_card cycle.period_line icon="checklist" %}
       <p>{{ cycle.month|date:"Y/m" }} — {% if cycle.is_open %}مفتوحة حتى {{ cycle.closes_at|date:"Y/m/d H:i" }}{% else %}مغلقة{% endif %}</p>
-      <p><a href="{% url 'monthly_report_progress' cycle.pk %}" class="btn-secondary btn-sm">متابعة الإنجاز</a></p>
+      <p><a href="{% url 'monthly_report_progress' cycle.pk %}" class="btn-secondary btn-sm">متابعة الإنجاز</a>
+      {% if not cycle.is_open %}<a href="{% url 'monthly_report_review' cycle.pk %}" class="btn-primary btn-sm">الاعتماد والروابط</a>{% endif %}</p>
       {% if cycle.is_open %}
         <form method="post" action="{% url 'monthly_report_close' cycle.pk %}">
           {% csrf_token %}
