@@ -10605,3 +10605,134 @@ def test_0103_depends_on_0102():
     assert _sync103.Migration.dependencies == [
         ("roadmap", "0102_sync_clinic_return_followup_2026_11_30")
     ]
+
+
+# ── 0104: إغلاقُ خمسة بنود بقرار المالك المباشر (طلب المالك، 2026-11-30) ──
+
+_sync104 = importlib.import_module("roadmap.migrations.0104_sync_owner_closures_2026_11_30")
+
+
+class _Apps104:
+    @staticmethod
+    def get_model(_app, name):
+        return {"RoadmapItem": RoadmapItem}[name]
+
+
+def _cln104(code, status="doing", progress=0, **over):
+    fields = {"status": status, "progress": progress, "note": "قديمة", "title": "بندٌ"}
+    fields.update(over)
+    return RoadmapItem.objects.create(code=code, lane="product", **fields)
+
+
+def _all_expected104():
+    for spec in _sync104.ITEMS:
+        _cln104(spec["code"], progress=spec["expected"])
+
+
+def _spec104(code):
+    return next(s for s in _sync104.ITEMS if s["code"] == code)
+
+
+def test_0104_closes_each_expected_item_once_with_done_100_and_date():
+    from datetime import date
+
+    _all_expected104()
+    assert sorted(_sync104.sync(RoadmapItem)) == sorted(s["code"] for s in _sync104.ITEMS)
+    for spec in _sync104.ITEMS:
+        item = RoadmapItem.objects.get(code=spec["code"])
+        assert (item.status, item.progress, item.end_date) == ("done", 100, date(2026, 11, 30))
+        assert item.note.count("أُغلق بقرار المالك المباشر") == 1
+
+
+def test_0104_appends_the_closing_note_verbatim_after_existing_text():
+    _cln104("QCC-01", progress=83)
+    _sync104.forwards(_Apps104, None)
+    item = RoadmapItem.objects.get(code="QCC-01")
+    assert item.note == (
+        "قديمة\n[2026-11-30] أُغلق بقرار المالك المباشر بعد معاينة على الإنتاج "
+        "(حاسوب ومحاكاة عرض 375 في المتصفح؛ لا جهاز لمس حقيقي)."
+    )
+
+
+def test_0104_second_run_changes_nothing_and_note_not_repeated():
+    _all_expected104()
+    _sync104.forwards(_Apps104, None)
+    before = list(
+        RoadmapItem.objects.order_by("code").values_list(
+            "code", "status", "progress", "end_date", "note"
+        )
+    )
+    assert _sync104.sync(RoadmapItem) == []
+    _sync104.forwards(_Apps104, None)
+    after = list(
+        RoadmapItem.objects.order_by("code").values_list(
+            "code", "status", "progress", "end_date", "note"
+        )
+    )
+    assert after == before
+    for spec in _sync104.ITEMS:
+        note = RoadmapItem.objects.get(code=spec["code"]).note
+        assert note.count("أُغلق بقرار المالك المباشر") == 1
+
+
+def test_0104_note_already_marked_is_not_appended_again():
+    marked = "قديمة\n[2026-11-30] أُغلق بقرار المالك المباشر بعد معاينة. نصٌّ سابق."
+    _cln104("N-045", progress=83, note=marked)
+    assert _sync104.close_item(RoadmapItem, _spec104("N-045")) is True
+    item = RoadmapItem.objects.get(code="N-045")
+    assert item.status == "done"
+    assert item.note == marked
+
+
+def test_0104_mismatched_progress_is_not_touched():
+    _cln104("QCC-01b", progress=70, note="تقدّمٌ مختلف")
+    _cln104("VI-30a", progress=84)
+    assert _sync104.sync(RoadmapItem) == []
+    for code, progress in (("QCC-01b", 70), ("VI-30a", 84)):
+        item = RoadmapItem.objects.get(code=code)
+        assert (item.status, item.progress, item.end_date) == ("doing", progress, None)
+    assert RoadmapItem.objects.get(code="QCC-01b").note == "تقدّمٌ مختلف"
+
+
+def test_0104_non_doing_status_is_not_touched():
+    _cln104("N-047", status="blocked", progress=80)
+    _cln104("N-045", status="todo", progress=83)
+    assert _sync104.sync(RoadmapItem) == []
+    assert RoadmapItem.objects.get(code="N-047").status == "blocked"
+    assert RoadmapItem.objects.get(code="N-045").status == "todo"
+
+
+def test_0104_leaves_qcc09_and_n050_and_others_untouched():
+    _cln104("QCC-09", progress=83)
+    _cln104("N-050", progress=80)
+    _cln104("QCC-02", progress=0)
+    _sync104.forwards(_Apps104, None)
+    for code, progress in (("QCC-09", 83), ("N-050", 80), ("QCC-02", 0)):
+        item = RoadmapItem.objects.get(code=code)
+        assert (item.status, item.progress, item.end_date, item.note) == (
+            "doing",
+            progress,
+            None,
+            "قديمة",
+        )
+
+
+def test_0104_forwards_noop_on_empty_db_and_idempotent_after():
+    _sync104.forwards(_Apps104, None)
+    assert RoadmapItem.objects.count() == 0
+    _all_expected104()
+    _sync104.forwards(_Apps104, None)
+    _sync104.forwards(_Apps104, None)
+    assert RoadmapItem.objects.count() == len(_sync104.ITEMS)
+
+
+def test_0104_spec_codes_and_dependency_on_0103():
+    assert [s["code"] for s in _sync104.ITEMS] == [
+        "QCC-01",
+        "QCC-01b",
+        "VI-30a",
+        "N-045",
+        "N-047",
+    ]
+    assert [s["expected"] for s in _sync104.ITEMS] == [83, 80, 83, 83, 80]
+    assert _sync104.Migration.dependencies == [("roadmap", "0103_sync_clinic_progress_2026_11_30")]
