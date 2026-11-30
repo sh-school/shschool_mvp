@@ -150,3 +150,18 @@ def _seed_structure(school: School, result: SeedResult) -> None:
                     user=student, school=school, role=student_role, defaults={"is_active": True}
                 )
                 StudentEnrollment.objects.get_or_create(student=student, class_group=cg)
+    _seed_teaching(school)
+
+
+def _seed_teaching(school: School) -> None:
+    """المواد والإسناد والقسم وصلاحية التقرير الشهري — بأمر `seed_preview_teaching` في operations (سقّاطةُ الطبقات)."""
+    from io import StringIO
+
+    from django.core.management import call_command
+
+    call_command(
+        "seed_preview_teaching",
+        school=school.code,
+        with_department=True,
+        stdout=StringIO(),
+    )
