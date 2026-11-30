@@ -3,8 +3,9 @@
 العتبتان 30 و60 يوماً قرارُ منصّةٍ لا لائحةٌ نظاميّة (ملاحظة 0301). التصنيفُ دالّةٌ نقيّةٌ من تاريخ الانتهاء والتاريخ الحاليّ،
 ولا يخصم شيءٌ من الكمّيّة ولا يُحذف صنفٌ بانقضاء صلاحيته: القرارُ للممرّض.
 
-التنبيهُ مهمّةٌ خلفيّةٌ يومية: إشعارٌ داخل المنصّة لكلّ ممرّضٍ مرّةً لكلّ (صنف، فئة) — فيصله عند دخول الصنف 60 يوماً ثمّ عند دخوله 30 ثمّ عند الانتهاء،
-لا كلَّ يوم. **الجدولةُ معطَّلةٌ افتراضياً** — `CLINIC_SUPPLY_BEAT=1` وحدَه (`supply_beat.py`) بعد إعادة نشر beat بأمر المالك.
+التنبيهُ مهمّةٌ خلفيّةٌ يومية: إشعارٌ داخل المنصّة لكلّ مستلمٍ مرّةً لكلّ (صنف، فئة) — فيصله عند دخول الصنف 60 يوماً ثمّ عند دخوله 30 ثمّ عند الانتهاء،
+لا كلَّ يوم. المستلمون: الممرّض، ومَن يحمل `clinic.write` من الإدارة (مدير المدرسة والنائب الإداري) — W-20261130-008.
+**الجدولةُ معطَّلةٌ افتراضياً** — `CLINIC_SUPPLY_BEAT=1` وحدَه (`supply_beat.py`) بعد إعادة نشر beat بأمر المالك.
 """
 
 from __future__ import annotations
@@ -59,8 +60,15 @@ def annotated_items(school: School, today: dt.date | None = None) -> list[Clinic
     return items
 
 
-def alert_nurses(school: School, today: dt.date | None = None) -> int:
-    """ينبّه ممرّضي المدرسة بالأصناف المنتهية أو القريبة من الانتهاء — مرّةً لكلّ (ممرّض، صنف، فئة). يُرجع عددَ الإشعارات."""
+#: أدوارُ مستلمي تنبيه الصلاحية: الممرّض، ومَن يحمل `clinic.write` من الإدارة (مدير المدرسة والنائب الإداري).
+ALERT_ROLES = ("nurse", "principal", "vice_admin")
+
+
+def alert_staff(school: School, today: dt.date | None = None) -> int:
+    """ينبّه طاقمَ العيادة وإدارتها بالأصناف المنتهية أو القريبة من الانتهاء — مرّةً لكلّ (مستلم، صنف، فئة). يُرجع عددَ الإشعارات.
+
+    المستلمون مستخدمون لا عضويّات: مَن يجمع دورين (ممرّض ومدير مثلاً) يُنبَّه مرّةً واحدة.
+    """
     from core.models import Membership
     from notifications.hub import NotificationHub
     from notifications.models import InAppNotification
@@ -73,24 +81,22 @@ def alert_nurses(school: School, today: dt.date | None = None) -> int:
     ]
     if not due:
         return 0
-    nurses = [
-        m.user
-        for m in Membership.objects.filter(
-            school=school, role__name="nurse", is_active=True
-        ).select_related("user")
-    ]
-    if not nurses:
+    members = Membership.objects.filter(
+        school=school, role__name__in=ALERT_ROLES, is_active=True
+    ).select_related("user")
+    recipients = list({m.user_id: m.user for m in members}.values())
+    if not recipients:
         return 0
     keys = {f"{i.pk}:{i.state}" for i in due}  # type: ignore[attr-defined]
     sent = set(
         InAppNotification.objects.filter(
-            user__in=nurses, event_type="clinic", related_object_id__in=keys
+            user__in=recipients, event_type="clinic", related_object_id__in=keys
         ).values_list("user_id", "related_object_id")
     )
     created = 0
     for item in due:
         key = f"{item.pk}:{item.state}"  # type: ignore[attr-defined]
-        todo = [n for n in nurses if (n.pk, key) not in sent]
+        todo = [n for n in recipients if (n.pk, key) not in sent]
         if not todo:
             continue
         label, _ = STATE_LABELS[item.state]  # type: ignore[attr-defined]
