@@ -10310,3 +10310,179 @@ def test_0101_publishes_nothing_a_public_repo_must_not_say():
     for bad in ("C:/", "C:\\", "D:\\", "localhost", "railway.app", "@", "8011"):
         assert bad not in text
     assert not re.search(r"\d{11}|\b[0-9a-f]{40}\b", text)
+
+
+# ── 0102: مسار عودة العيادة واستمارات المتابعة (طلب المالك، 2026-11-30) ──
+
+_sync102 = importlib.import_module("roadmap.migrations.0102_sync_clinic_return_followup_2026_11_30")
+
+
+class _Apps102:
+    @staticmethod
+    def get_model(_app, name):
+        return {"RoadmapItem": RoadmapItem}[name]
+
+
+def _spec102(code):
+    return next(s for s in _sync102.ITEMS if s["code"] == code)
+
+
+def _snapshot102():
+    return list(
+        RoadmapItem.objects.order_by("code").values_list(
+            "code", "status", "progress", "note", "pr", "title", "start_date", "end_date"
+        )
+    )
+
+
+def _n174(**over):
+    fields = {"status": "done", "progress": 100, "pr": "#1520 #1521", "note": "قديمة"}
+    fields.update(over)
+    return RoadmapItem.objects.create(code="N-174", lane="product", title="بندٌ", **fields)
+
+
+def test_0102_creates_both_items_once_with_listed_fields():
+    assert _sync102.sync(RoadmapItem) == ["N-182", "N-183"]
+    n182 = RoadmapItem.objects.get(code="N-182")
+    assert (n182.status, n182.progress, n182.pr) == ("done", 100, "#1546 #1547")
+    assert (n182.src, n182.lane, n182.gate, n182.effort) == ("N", "product", "", 2.0)
+    assert (str(n182.start_date), str(n182.end_date)) == ("2026-11-28", "2026-11-28")
+    assert n182.date_basis == "من تواريخ الدمج؛ سُجّل 2026-11-30"
+    assert n182.title == (
+        "مسار عودة الطالب من العيادة: في الطريق من العيادة وتنبيه المشرف ثم معلم الحصة"
+    )
+    assert n182.criterion == (
+        "العائد من العيادة يبقى في الطريق حتى يؤكد المشرف أو معلم الحصة وصوله، "
+        "وينبَّه المشرف ثم المعلم بعد المهلة."
+    )
+    assert n182.note == "[2026-11-30] بند جديد. مدموج ومنشور؛ لم يُقَس الاستعمال الفعلي في المدرسة."
+    n183 = RoadmapItem.objects.get(code="N-183")
+    assert (n183.status, n183.progress, n183.pr) == ("done", 100, "#1550 #1551 #1552")
+    assert (n183.src, n183.lane, n183.gate, n183.effort) == ("N", "product", "", 2.0)
+    assert (str(n183.start_date), str(n183.end_date)) == ("2026-11-28", "2026-11-29")
+    assert n183.title == "محرك استمارات متابعة الأداء: الاستمارات الإدارية والأكاديمية"
+    assert n183.criterion == (
+        "استمارات المتابعة الإدارية والأكاديمية تُملأ وتُرسل من محرك واحد "
+        "وتظهر في قائمة متابعة الأداء للمخوّل وحده."
+    )
+    assert n183.note == n182.note
+
+
+def test_0102_second_run_changes_nothing_and_never_rewrites():
+    _sync102.sync(RoadmapItem)
+    RoadmapItem.objects.filter(code="N-183").update(status="doing", progress=90)
+    before = _snapshot102()
+    assert _sync102.sync(RoadmapItem) == []
+    assert _snapshot102() == before
+
+
+def test_0102_existing_code_is_left_untouched():
+    RoadmapItem.objects.create(
+        code="N-182", lane="product", title="بندٌ قائم", status="doing", progress=50, pr=""
+    )
+    assert _sync102.sync(RoadmapItem) == ["N-183"]
+    seeded = RoadmapItem.objects.get(code="N-182")
+    assert (seeded.title, seeded.status, seeded.progress, seeded.pr) == (
+        "بندٌ قائم",
+        "doing",
+        50,
+        "",
+    )
+
+
+def test_0102_pr_already_carried_by_other_item_is_not_duplicated():
+    RoadmapItem.objects.create(
+        code="WNG-09", lane="product", title="بندٌ قائم", status="doing", progress=10, pr="#1550"
+    )
+    assert _sync102.sync(RoadmapItem) == ["N-182"]
+    assert RoadmapItem.objects.filter(code="N-183").exists() is False
+    assert RoadmapItem.objects.get(code="WNG-09").pr == "#1550"
+
+
+def test_0102_spec_has_no_owner_gate_and_correct_order():
+    assert [s["code"] for s in _sync102.ITEMS] == ["N-182", "N-183"]
+    assert _spec102("N-182")["sort_order"] < _spec102("N-183")["sort_order"]
+    assert _sync102.Migration.dependencies == [("roadmap", "0101_sync_monthly_report_2026_11_30")]
+
+
+def test_0102_n174_gets_the_pr_and_note_once_when_expected():
+    _n174()
+    assert _sync102.update_n174(RoadmapItem) is True
+    item = RoadmapItem.objects.get(code="N-174")
+    assert (item.status, item.progress) == ("done", 100)
+    assert item.pr == "#1520 #1521 #1549"
+    assert item.note == "قديمة\n[2026-11-30] أُضيف #1549: قرائن آلية بجانب المؤشرات 1 و2 و3."
+
+
+def test_0102_n174_second_run_changes_nothing_and_note_not_repeated():
+    _n174()
+    assert _sync102.update_n174(RoadmapItem) is True
+    # التشغيلُ الأوّل يُنشئ N-182 وN-183؛ اللقطةُ بعده لقياس إعادة التشغيل فقط.
+    _sync102.forwards(_Apps102, None)
+    before = _snapshot102()
+    assert _sync102.update_n174(RoadmapItem) is False
+    _sync102.forwards(_Apps102, None)
+    assert _snapshot102() == before
+    assert RoadmapItem.objects.get(code="N-174").note.count("أُضيف #1549") == 1
+
+
+def test_0102_n174_note_already_present_is_not_appended_again():
+    _n174(note="قديمة\n[2026-11-30] أُضيف #1549: قرائن آلية بجانب المؤشرات 1 و2 و3.")
+    assert _sync102.update_n174(RoadmapItem) is True
+    item = RoadmapItem.objects.get(code="N-174")
+    assert item.pr == "#1520 #1521 #1549"
+    assert item.note.count("أُضيف #1549") == 1
+
+
+def test_0102_n174_untouched_when_any_expected_field_differs():
+    variants = [{"status": "doing"}, {"progress": 99}, {"pr": "#1520"}, {"pr": "#1521 #1520"}]
+    for over in variants:
+        RoadmapItem.objects.filter(code="N-174").delete()
+        _n174(**over)
+        assert _sync102.update_n174(RoadmapItem) is False
+        item = RoadmapItem.objects.get(code="N-174")
+        assert item.note == "قديمة"
+        assert item.pr == over.get("pr", "#1520 #1521")
+
+
+def test_0102_n174_absent_is_a_noop():
+    assert _sync102.update_n174(RoadmapItem) is False
+    assert not RoadmapItem.objects.filter(code="N-174").exists()
+
+
+def test_0102_leaves_other_items_untouched():
+    RoadmapItem.objects.create(
+        code="WNG-01", lane="product", title="بندٌ آخر", status="doing", progress=50, pr="#1463"
+    )
+    _n174(note="")
+    _sync102.forwards(_Apps102, None)
+    other = RoadmapItem.objects.get(code="WNG-01")
+    assert (other.title, other.status, other.progress, other.pr) == (
+        "بندٌ آخر",
+        "doing",
+        50,
+        "#1463",
+    )
+
+
+def test_0102_forwards_noop_on_empty_db_and_idempotent_after():
+    _sync102.forwards(_Apps102, None)
+    assert RoadmapItem.objects.count() == 0
+    _sync102.forwards(_Apps102, None)
+    assert RoadmapItem.objects.count() == 0
+    RoadmapItem.objects.create(code="WNG-01", lane="product", title="بندٌ", status="doing")
+    _sync102.forwards(_Apps102, None)
+    _sync102.forwards(_Apps102, None)
+    assert RoadmapItem.objects.filter(code__in=["N-182", "N-183"]).count() == 2
+
+
+def test_0102_publishes_nothing_a_public_repo_must_not_say():
+    import re
+
+    text = " ".join(
+        [_sync102.__doc__, _sync102.NOTE, _sync102.UPDATE_NOTE]
+        + [f"{s['title']} {s['criterion']} {s['pr']}" for s in _sync102.ITEMS]
+    )
+    for bad in ("C:/", "C:\\", "D:\\", "localhost", "railway.app", "@", "8011"):
+        assert bad not in text
+    assert not re.search(r"\d{11}|\b[0-9a-f]{40}\b", text)
