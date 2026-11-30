@@ -9,10 +9,10 @@ pytest-cov==7.1.0
 pytest-django==4.14.0
 pytest-asyncio==1.5.0
 pytest-xdist==3.8.0          # Parallel test execution across CPU cores
-pytest-testmon==2.3.1        # Incremental testing — only run tests affected by changes
-coverage==7.17.3
+pytest-testmon==2.4.1        # Incremental testing — only run tests affected by changes
+coverage==7.17.5
 factory-boy==3.3.3
-Faker==40.54.0
+Faker==40.63.0
 
 # Code quality
 black==26.10.1
@@ -43,4 +43,4 @@ django-migration-linter==7.0.0
 # اختبارات المتصفّح (tests/e2e/ + بوّابة axe-core الحيّة، P2-1) — playwright
 # نفسُه في requirements.txt، لكنّ إضافة pytest عليه أداةُ اختبارٍ لا إنتاج.
 pytest-playwright==0.10.0
-axe-playwright-python==0.1.8
+axe-playwright-python==0.1.9
