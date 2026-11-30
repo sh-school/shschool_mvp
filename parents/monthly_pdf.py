@@ -12,6 +12,7 @@ from typing import Any
 from django.http import HttpRequest
 from django.template.loader import render_to_string
 
+from core.models import Membership, School
 from core.pdf_utils import render_pdf_bytes
 from core.print_school import use_school
 
@@ -123,14 +124,54 @@ class StudentReport:
         return items or [PRAISE]
 
 
+@dataclass(frozen=True)
+class Signers:
+    """اسما الموقِّعَين في خانتَي التوقيع — نصّان فقط: لا كائنُ مستخدمٍ ولا رقمٌ شخصيّ.
+
+    الفارغُ يعني أن الخانة تُطبع بلا اسم (مسمّىً ومساحةً وخطّاً).
+    """
+
+    principal: str = ""
+    vice_academic: str = ""
+
+
+def signers_for(school: School) -> Signers:
+    """يُحسب مرّةً لكلّ دورة: المديرُ من `School.principal`، والنائبُ الأكاديميّ أقدمُ عضويةٍ نشطةٍ بدور `vice_academic`.
+
+    أيُّ غيابٍ يترك خانتَه فارغةً ولا يُفشل التوليد.
+    """
+    principal = school.principal
+    vice = (
+        Membership.objects.current()
+        .filter(school=school, is_active=True, role__name="vice_academic")
+        .select_related("user")
+        .order_by("joined_at", "id")
+        .first()
+    )
+    return Signers(
+        principal=(principal.full_name or "") if principal is not None else "",
+        vice_academic=(vice.user.full_name or "") if vice is not None else "",
+    )
+
+
 def report_html(
-    cycle: MonthlyReportCycle, report: StudentReport, request: HttpRequest | None = None
+    cycle: MonthlyReportCycle,
+    report: StudentReport,
+    request: HttpRequest | None = None,
+    signers: Signers | None = None,
 ) -> str:
-    """`request` للمعاينة على الشاشة (شريطُ الرجوع)؛ التوليدُ الخلفيّ بلا طلب."""
-    context = {"school": cycle.school, "cycle": cycle, "report": report}
+    """`request` للمعاينة على الشاشة (شريطُ الرجوع)؛ التوليدُ الخلفيّ بلا طلب.
+
+    `signers` يُمرَّر من التوليد ليُحسب مرّةً للدورة كلّها؛ وغيابُه (المعاينة) يحسبه الآن.
+    """
+    if signers is None:
+        signers = signers_for(cycle.school)
+    context = {"school": cycle.school, "cycle": cycle, "report": report, "signers": signers}
     return render_to_string(TEMPLATE, context, request)
 
 
-def report_pdf(cycle: MonthlyReportCycle, report: StudentReport) -> bytes:
+def report_pdf(
+    cycle: MonthlyReportCycle, report: StudentReport, signers: Signers | None = None
+) -> bytes:
     with use_school(cycle.school):
-        return render_pdf_bytes(report_html(cycle, report))
+        return render_pdf_bytes(report_html(cycle, report, signers=signers))
