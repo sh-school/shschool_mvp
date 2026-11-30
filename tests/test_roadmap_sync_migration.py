@@ -10185,3 +10185,128 @@ def test_0100_publishes_nothing_a_public_repo_must_not_say():
         assert bad not in text
     assert not re.search(r"\d{11}|\b[0-9a-f]{40}\b", text)
     assert _sync100.Migration.dependencies == [("roadmap", "0099_sync_cln03_done_2026_11_27")]
+
+
+# ── 0101: مسار التقرير الشهري وروابط أولياء الأمور (طلب المالك، 2026-11-30) ──
+
+_sync101 = importlib.import_module("roadmap.migrations.0101_sync_monthly_report_2026_11_30")
+
+
+class _Apps101:
+    @staticmethod
+    def get_model(_app, name):
+        return {"RoadmapItem": RoadmapItem}[name]
+
+
+def _spec101(code):
+    return next(s for s in _sync101.ITEMS if s["code"] == code)
+
+
+def test_0101_creates_both_items_once_with_listed_fields():
+    assert _sync101.sync(RoadmapItem) == ["N-180", "N-181"]
+    n180 = RoadmapItem.objects.get(code="N-180")
+    assert (n180.status, n180.progress, n180.pr) == ("done", 100, "#1553 #1554")
+    assert (n180.src, n180.lane, n180.gate, n180.effort) == ("N", "product", "", 2.0)
+    assert str(n180.start_date) == "2026-11-29" and str(n180.end_date) == "2026-11-29"
+    assert n180.date_basis == "من تواريخ الدمج؛ سُجّل 2026-11-30"
+    assert n180.title == "روابط تقارير الأداء الشهرية لأولياء الأمور وتصديرها إلى Excel"
+    assert (
+        n180.criterion == "لكل طالب رابط خاص يفتح تقريره مباشرة، وملف Excel بالروابط للمخوّل وحده."
+    )
+    assert (
+        n180.note
+        == "[2026-11-30] بند جديد. منشور ومستعمل على الإنتاج: رُفعت دفعة تقارير وأُرسلت روابطها."
+    )
+    n181 = RoadmapItem.objects.get(code="N-181")
+    assert (n181.status, n181.progress, n181.pr) == ("doing", 80, "#1555 #1556 #1557 #1564")
+    assert (n181.src, n181.lane, n181.gate, n181.effort) == ("N", "product", "", 2.0)
+    assert str(n181.start_date) == "2026-11-29" and n181.end_date is None
+    assert (
+        n181.title == "التقرير الشهري لأداء الطلبة: دورة الرصد والاعتماد وتوليد PDF ولوحات الإنجاز"
+    )
+    assert (
+        n181.criterion
+        == "دورة شهرية كاملة على الإنتاج: رصد المعلمين ثم اعتماد المسؤول ثم توليد التقارير والروابط."
+    )
+    assert (
+        n181.note
+        == "[2026-11-30] بند جديد. الشيفرة مدموجة ومنشورة؛ يُغلق بعد أول دورة حقيقية على الإنتاج."
+    )
+
+
+def test_0101_second_run_changes_nothing_and_never_rewrites():
+    _sync101.sync(RoadmapItem)
+    RoadmapItem.objects.filter(code="N-181").update(status="done", progress=100)
+    assert _sync101.sync(RoadmapItem) == []
+    n181 = RoadmapItem.objects.get(code="N-181")
+    assert (n181.status, n181.progress) == ("done", 100)
+    assert RoadmapItem.objects.filter(code__in=["N-180", "N-181"]).count() == 2
+
+
+def test_0101_existing_code_is_left_untouched():
+    RoadmapItem.objects.create(
+        code="N-180", lane="product", title="بندٌ قائم", status="doing", progress=50, pr=""
+    )
+    assert _sync101.sync(RoadmapItem) == ["N-181"]
+    seeded = RoadmapItem.objects.get(code="N-180")
+    assert (seeded.title, seeded.status, seeded.progress, seeded.pr) == (
+        "بندٌ قائم",
+        "doing",
+        50,
+        "",
+    )
+
+
+def test_0101_pr_already_carried_by_other_item_is_not_duplicated():
+    RoadmapItem.objects.create(
+        code="WNG-09", lane="product", title="بندٌ قائم", status="doing", progress=10, pr="#1564"
+    )
+    assert _sync101.sync(RoadmapItem) == ["N-180"]
+    assert RoadmapItem.objects.filter(code="N-181").exists() is False
+    assert RoadmapItem.objects.get(code="WNG-09").pr == "#1564"
+
+
+def test_0101_leaves_other_items_untouched():
+    RoadmapItem.objects.create(
+        code="WNG-01", lane="product", title="بندٌ آخر", status="doing", progress=50, pr="#1463"
+    )
+    _sync101.sync(RoadmapItem)
+    other = RoadmapItem.objects.get(code="WNG-01")
+    assert (other.title, other.status, other.progress, other.pr) == (
+        "بندٌ آخر",
+        "doing",
+        50,
+        "#1463",
+    )
+
+
+def test_0101_forwards_noop_on_empty_db_and_idempotent_after():
+    _sync101.forwards(_Apps101, None)
+    assert RoadmapItem.objects.count() == 0
+    _sync101.forwards(_Apps101, None)
+    assert RoadmapItem.objects.count() == 0
+    RoadmapItem.objects.create(
+        code="WNG-01", lane="product", title="بندٌ", status="doing", progress=5
+    )
+    _sync101.forwards(_Apps101, None)
+    _sync101.forwards(_Apps101, None)
+    assert RoadmapItem.objects.filter(code__startswith="N-18").count() == 2
+
+
+def test_0101_spec_has_no_owner_gate_and_correct_order():
+    assert all(s["code"] for s in _sync101.ITEMS)
+    assert [s["code"] for s in _sync101.ITEMS] == ["N-180", "N-181"]
+    assert _spec101("N-180")["sort_order"] < _spec101("N-181")["sort_order"]
+    assert _sync101.Migration.dependencies == [("roadmap", "0100_sync_u11_done_2026_11_28")]
+
+
+def test_0101_publishes_nothing_a_public_repo_must_not_say():
+    import re
+
+    text = " ".join(
+        [_sync101.__doc__]
+        + [f"{s['title']} {s['criterion']} {s['note']} {s['pr']}" for s in _sync101.ITEMS]
+    )
+    for bad in ("C:/", "C:\\", "D:\\", "localhost", "railway.app", "@", "8011"):
+        assert bad not in text
+    assert not re.search(r"\d{11}|\b[0-9a-f]{40}\b", text)
