@@ -67,8 +67,8 @@ body { font-size: 10px; line-height: 1.4; }
 
 {% block signatures %}
 <div class="sig-block no-break">
-  <div class="sig-item"><div class="sig-title">النائب الأكاديمي</div><div class="sig-space"></div><div class="sig-line"></div></div>
-  <div class="sig-item"><div class="sig-title">مدير المدرسة</div><div class="sig-space"></div><div class="sig-line"></div></div>
+  <div class="sig-item"><div class="sig-title">النائب الأكاديمي{% if signers.vice_academic %}<br>أ. {{ signers.vice_academic }}{% endif %}</div><div class="sig-space"></div><div class="sig-line"></div></div>
+  <div class="sig-item"><div class="sig-title">مدير المدرسة{% if signers.principal %}<br>أ. {{ signers.principal }}{% endif %}</div><div class="sig-space"></div><div class="sig-line"></div></div>
   <div class="sig-item"><div class="sig-title">ولي الأمر</div><div class="sig-space"></div><div class="sig-line"></div></div>
 </div>
 {% endblock %}

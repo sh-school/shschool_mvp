@@ -5,12 +5,14 @@ from datetime import date, timedelta
 
 import pytest
 from django.core.management import call_command
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from openpyxl import load_workbook
 
 from core import capability_grants
-from core.models import ParentStudentLink, StudentEnrollment
+from core.models import Membership, ParentStudentLink, StudentEnrollment
 from operations.models import Subject, SubjectClassAssignment
 from parents import monthly_pdf, monthly_selectors, monthly_services, tasks
 from parents.models import (
@@ -70,7 +72,10 @@ def _member(school, role, **extra):
 def world(school):
     teacher = _member(school, "teacher", full_name="معلم المادة")
     officer = _member(school, "teacher", full_name="مسؤول التقرير")
-    principal = _member(school, "principal")
+    principal = _member(school, "principal", full_name="مدير الاختبار")
+    school.principal = principal
+    school.save(update_fields=["principal"])
+    vice = _member(school, "vice_academic", full_name="نائب الاختبار")
     capability_grants.grant(
         user=officer,
         capability=monthly_selectors.CAPABILITY,
@@ -117,6 +122,8 @@ def world(school):
         "teacher": teacher,
         "officer": officer,
         "principal": principal,
+        "vice": vice,
+        "group": group,
         "student": student,
         "cycle": cycle,
     }
@@ -193,6 +200,60 @@ def test_report_content_without_national_id(
         assert text in html
     assert 'class="cell-danger">غير ملتزم وغير مشارك' in html
     assert "المؤشر" not in html and "رأي مربي الصف" not in html
+
+
+def test_signer_names_under_titles_and_parent_box_blank(
+    client, world, rendered, queued, django_capture_on_commit_callbacks
+):
+    _approve(client, world, django_capture_on_commit_callbacks, ack_missing="1")
+    assert _generate(world) == 1
+    html = rendered[0]
+    assert "النائب الأكاديمي<br>أ. نائب الاختبار</div>" in html
+    assert "مدير المدرسة<br>أ. مدير الاختبار</div>" in html
+    # خانةُ ولي الأمر: مسمًّى ومساحةٌ وخطٌّ فقط.
+    parent = html.index('<div class="sig-title">ولي الأمر</div>')
+    assert "أ. " not in html[parent : html.index('class="sig-line"', parent)]
+
+
+def test_missing_signer_keeps_blank_box_and_generation_succeeds(
+    client, world, rendered, queued, django_capture_on_commit_callbacks
+):
+    world["school"].principal = None
+    world["school"].save(update_fields=["principal"])
+    Membership.objects.filter(user=world["vice"]).update(is_active=False)
+    _approve(client, world, django_capture_on_commit_callbacks, ack_missing="1")
+    assert _generate(world) == 1
+    html = rendered[0]
+    assert "النائب الأكاديمي</div>" in html
+    assert "مدير المدرسة</div>" in html
+    assert "أ. مدير" not in html and "أ. نائب" not in html
+
+
+def test_oldest_active_vice_academic_is_chosen(world):
+    school = world["school"]
+    later = _member(school, "vice_academic", full_name="نائب لاحق")
+    Membership.objects.filter(user=later).update(joined_at=date(2026, 12, 1))
+    Membership.objects.filter(user=world["vice"]).update(joined_at=date(2026, 9, 1))
+    assert monthly_pdf.signers_for(school) == monthly_pdf.Signers("مدير الاختبار", "نائب الاختبار")
+
+
+def test_signer_lookup_does_not_grow_with_students(
+    client, world, rendered, queued, django_capture_on_commit_callbacks
+):
+    def membership_reads(context) -> int:
+        return sum("core_membership" in query["sql"] for query in context.captured_queries)
+
+    _approve(client, world, django_capture_on_commit_callbacks, ack_missing="1")
+    with CaptureQueriesContext(connection) as one:
+        assert _generate(world) == 1
+    for national_id in ("29000000002", "29000000003"):
+        student = _member(
+            world["school"], "student", full_name=f"طالب {national_id}", national_id=national_id
+        )
+        StudentEnrollment.objects.create(student=student, class_group=world["group"])
+    with CaptureQueriesContext(connection) as three:
+        assert _generate(world) == 3
+    assert membership_reads(one) == membership_reads(three)
 
 
 def test_regeneration_keeps_one_link_per_student(

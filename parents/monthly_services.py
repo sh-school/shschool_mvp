@@ -24,7 +24,7 @@ from notifications.models import InAppNotification
 from . import report_services
 from .models import MonthlyReportCycle, MonthlyReportEntry, ParentReportBatch
 from .monthly_dashboard import reminder_scope
-from .monthly_pdf import report_pdf
+from .monthly_pdf import report_pdf, signers_for
 from .monthly_selectors import (
     CAPABILITY,
     Load,
@@ -154,9 +154,11 @@ def generate_reports(cycle: MonthlyReportCycle) -> int:
     if cycle.approved_at is None or batch is None:
         raise MonthlyReportError("لا توليد قبل الاعتماد.")
     done = failed = 0
+    # اسما الموقِّعَين يُحسبان مرّةً للدورة لا لكلّ طالب.
+    signers = signers_for(cycle.school)
     for report, student in student_reports(cycle):
         try:
-            data = report_pdf(cycle, report)
+            data = report_pdf(cycle, report, signers)
         except Exception:  # noqa: BLE001 — طالبٌ واحدٌ لا يوقف البقيّة؛ العددُ يظهر للمسؤول
             logger.exception("تعذّر توليد تقرير شهريّ في الدورة %s", cycle.pk)
             failed += 1
