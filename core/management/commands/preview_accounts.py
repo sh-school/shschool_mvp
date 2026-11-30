@@ -235,10 +235,13 @@ class Command(BaseCommand):
                 if role_name == "admin_supervisor":
                     wing_note = self._assign_wing(school, user)
             teacher_note = self._seed_teacher_classes(school)
+            teaching_note = self._seed_teaching(school)
             dept_note = self._assign_departments(school)
             student_note = self._seed_behavior_students(school)
             wing_note = "؛ ".join(
-                note for note in (wing_note, teacher_note, dept_note, student_note) if note
+                note
+                for note in (wing_note, teacher_note, teaching_note, dept_note, student_note)
+                if note
             )
         self.stdout.write(
             f"حساباتُ المعاينة: أُنشئ {created}، وصُحّح {fixed}، من {len(ROLES)}"
@@ -273,6 +276,19 @@ class Command(BaseCommand):
 
         out = StringIO()
         call_command("seed_preview_teacher_classes", school=school.code, stdout=out)
+        return out.getvalue().strip()
+
+    def _seed_teaching(self, school: School) -> str:
+        """المواد والإسناد وصلاحية التقرير الشهري للمدير — بأمر `seed_preview_teaching` في operations.
+
+        بلا قسم المنسّق: قسمُ المدرسة الأولى مرسومٌ عمداً (مُعلِّمُ التربية الخاصّة في قسمٍ آخر لإثبات الاستبعاد).
+        """
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        out = StringIO()
+        call_command("seed_preview_teaching", school=school.code, stdout=out)
         return out.getvalue().strip()
 
     def _seed_behavior_students(self, school: School) -> str:
