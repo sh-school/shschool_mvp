@@ -294,4 +294,30 @@ def test_another_teachers_assignment_in_the_class_is_never_replaced(
     _sync()
     real.refresh_from_db()
     assert real.teacher_id == teacher.id
-    assert not _teacher_assignments(school).exists()  # لا مادّةَ حرّةً في الشعبة فلا إسناد
+    # مواد المعاينة تترك مادّةً حرّة (W-20261130-001): يُسند المعلّم الوهميّ بغير مادّة الآخر
+    assert not _teacher_assignments(school).filter(subject=subject).exists()
+
+
+@PREVIEW
+def test_sync_gives_both_preview_teachers_two_classes_with_two_subjects(
+    school,
+    year,
+    preview_env,  # noqa: F811
+):
+    """W-20261130-001: مدرسةُ الحسابات الأولى بلا موادّ قبل البذر."""
+    from operations.models import SubjectClassAssignment
+
+    w1 = _wing(school, year, "w1", 1)
+    _class_in(school, year, w1, "a0")
+    _class_in(school, year, w1, "a1")
+    _sync()
+    before = set(SubjectClassAssignment.objects.values_list("pk", flat=True))
+    _sync()
+    assert set(SubjectClassAssignment.objects.values_list("pk", flat=True)) == before
+    for role in ("teacher", "ese_teacher"):
+        rows = SubjectClassAssignment.objects.filter(
+            school=school, teacher__employee_number=pa.EMPLOYEE_NUMBERS[role]
+        )
+        assert len({row.class_group_id for row in rows}) == 2
+    for klass in {row.class_group_id for row in rows}:
+        assert SubjectClassAssignment.objects.filter(class_group_id=klass).count() == 2

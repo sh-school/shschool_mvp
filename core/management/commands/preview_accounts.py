@@ -234,6 +234,7 @@ class Command(BaseCommand):
                     )
                 if role_name == "admin_supervisor":
                     wing_note = self._assign_wing(school, user)
+            self._seed_subjects(school)  # المواد أولاً: إسنادُ المعلّم يحتاج مادّةً حرّة
             teacher_note = self._seed_teacher_classes(school)
             teaching_note = self._seed_teaching(school)
             dept_note = self._assign_departments(school)
@@ -277,6 +278,12 @@ class Command(BaseCommand):
         out = StringIO()
         call_command("seed_preview_teacher_classes", school=school.code, stdout=out)
         return out.getvalue().strip()
+
+    def _seed_subjects(self, school: School) -> None:
+        """مواد المعاينة الوهميّة وحدها — بأمر `seed_preview_teaching` (سقّاطةُ الطبقات)."""
+        from django.core.management import call_command
+
+        call_command("seed_preview_teaching", school=school.code, subjects_only=True)
 
     def _seed_teaching(self, school: School) -> str:
         """المواد والإسناد وصلاحية التقرير الشهري للمدير — بأمر `seed_preview_teaching` في operations.

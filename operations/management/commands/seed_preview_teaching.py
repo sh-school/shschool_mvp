@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from django.core.management.base import BaseCommand, CommandError, CommandParser
+from django.db.models import QuerySet
 
 from core import capability_grants
 from core.academic_calendar import academic_year_for_school
@@ -67,8 +68,47 @@ def _seed_subjects(school: School) -> dict[str, Subject]:
     return subjects
 
 
+def _active_assignments(school: School, year: str, teacher: CustomUser) -> QuerySet:
+    """إسناداتُ المعلّم النشطة في العام."""
+    return SubjectClassAssignment.objects.filter(
+        school=school, teacher=teacher, academic_year=year, is_active=True, deleted_at__isnull=True
+    )
+
+
+def _pair_second_teacher(school: School, year: str, subjects: dict[str, Subject]) -> int:
+    """المدرسةُ الأولى: «teacher» يملكه `seed_preview_teacher_classes` (جناحُ المشرف)، فيُضاف معلّمٌ ثانٍ في شُعبه نفسِها.
+
+    بمادّةٍ حرّةٍ في كلّ شعبة؛ ومن له إسنادٌ قائمٌ لا يُزاد عليه.
+    """
+    first = _preview_person(school, "teacher")
+    second = _preview_person(school, "ese_teacher")
+    if first is None or second is None or _active_assignments(school, year, second).exists():
+        return 0
+    added = 0
+    class_ids = _active_assignments(school, year, first).values_list("class_group_id", flat=True)
+    for class_id in set(class_ids):
+        taken = set(
+            SubjectClassAssignment.objects.filter(
+                school=school, class_group_id=class_id, academic_year=year
+            ).values_list("subject_id", flat=True)
+        )
+        subject = next((s for s in subjects.values() if s.pk not in taken), None)
+        if subject is None:
+            continue
+        SubjectClassAssignment.objects.create(
+            school=school,
+            class_group_id=class_id,
+            subject=subject,
+            teacher=second,
+            academic_year=year,
+            weekly_periods=WEEKLY_PERIODS,
+        )
+        added += 1
+    return added
+
+
 def _seed_assignments(school: School, year: str, subjects: dict[str, Subject]) -> int:
-    """يُضيف الإسنادات الناقصة فقط؛ يُعيد عددَ ما أُضيف الآن."""
+    """خطّةُ المدرسة الوهميّة الثانية: من له إسنادٌ قائمٌ لا يُزاد عليه؛ يُعيد عددَ ما أُضيف الآن."""
     classes = list(
         ClassGroup.objects.filter(school=school, academic_year=year, is_active=True).order_by(
             "grade", "section", "pk"
@@ -77,7 +117,7 @@ def _seed_assignments(school: School, year: str, subjects: dict[str, Subject]) -
     added = 0
     for role, indexes, names in TEACHING_PLAN:
         teacher = _preview_person(school, role)
-        if teacher is None:
+        if teacher is None or _active_assignments(school, year, teacher).exists():
             continue
         for index in indexes:
             if index >= len(classes):
@@ -135,7 +175,8 @@ def seed_teaching(school: School, *, with_department: bool) -> str:
     """يبذر التدريس لمدرسة المعاينة ويُعيد سطرَ الحالة؛ متساوي الأثر."""
     year = academic_year_for_school(school)
     subjects = _seed_subjects(school)
-    added = _seed_assignments(school, year, subjects)
+    assign = _seed_assignments if with_department else _pair_second_teacher
+    added = assign(school, year, subjects)
     parts = [f"تدريسُ المعاينة ({school.code}): مواد {len(subjects)}؛ إسنادٌ جديد {added}"]
     if with_department:
         parts.append(_seed_department(school))
@@ -154,6 +195,11 @@ class Command(BaseCommand):
             action="store_true",
             help="يُنشئ قسمَ المنسّق مع معلّميه (مدرسةُ المعاينة الثانية)",
         )
+        parser.add_argument(
+            "--subjects-only",
+            action="store_true",
+            help="المواد وحدها (تسبق إسنادَ المعلّم في المدرسة الأولى)",
+        )
 
     def handle(self, *args: Any, **options: Any) -> None:
         if not in_preview_environment():
@@ -161,6 +207,9 @@ class Command(BaseCommand):
         school = School.objects.filter(code=options["school"], is_active=True).first()
         if school is None:
             raise CommandError("لا مدرسةَ نشطةً بهذا الرمز")
+        if options["subjects_only"]:
+            _seed_subjects(school)
+            return
         try:
             note = seed_teaching(school, with_department=bool(options["with_department"]))
         except capability_grants.GrantError as exc:
