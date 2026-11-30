@@ -115,7 +115,7 @@ pytz==2026.6
 pywebpush==2.5.0
 PyYAML==6.0.3
 qrcode==8.2
-redis==8.1.0
+redis==8.2.0
 referencing==0.37.0
 reportlab==5.1.0
 requests==2.34.2
