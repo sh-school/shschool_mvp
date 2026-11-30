@@ -59,6 +59,10 @@ _REPORT = (
 )
 _SCHEDULE = "الجدولُ المعتمد خطٌّ أحمرُ لا يُمسّ (D-381م): تصديرُه خارج ترحيل العقد المركزيّ بقرار المالك"
 _BLANK = "قالبٌ فارغٌ للاستيراد (ترويسةُ أعمدةٍ بلا صفوف) لا تصديرُ بياناتٍ معروضة"
+_MONTHLY = (
+    "W-20261130-006: تقريرٌ شهريٌّ مجمَّعٌ بعدّاتٍ (لا جدولَ صفوفٍ ولا مرشِّحاتٍ معروضة)؛ يبنيه باني clinic.monthly_xlsx / "
+    "clinic.monthly_pdf المسجَّل في السجلّ المركزيّ بقدرة clinic.export، والعرضُ يستدعيه بلا منطق تصديرٍ ثانٍ"
+)
 
 EXEMPT: dict[str, str] = {
     **dict.fromkeys(
@@ -113,6 +117,7 @@ EXEMPT: dict[str, str] = {
         _DOCUMENT,
     ),
     **dict.fromkeys(("student_import_template", "download_grade_template"), _BLANK),
+    **dict.fromkeys(("clinic:monthly_export_xlsx", "clinic:monthly_export_pdf"), _MONTHLY),
 }
 
 
