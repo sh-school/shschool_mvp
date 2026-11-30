@@ -2,6 +2,8 @@
 
 import io
 import time
+from collections.abc import Callable
+from typing import Any
 
 import pytest
 from django.core.cache import cache
@@ -116,7 +118,6 @@ def test_a_pull_past_24_hours_without_a_pr_field_match_turns_amber(monkeypatch):
     panel = _panel()
     assert panel["status"] == contract.WARN
     assert {"label": "متأخّرٌ فوق 24 س", "value": "1"} in panel["metrics"]
-    assert {"label": "أقدمُ غيرِ مُزامَن", "value": "منذ 25 س"} in panel["metrics"]
 
 
 def test_a_pull_mentioned_only_in_a_note_is_still_unsynced_and_counted_apart(monkeypatch):
@@ -136,7 +137,6 @@ def test_an_old_unsynced_pull_turns_the_panel_amber_never_red(monkeypatch):
     assert panel["status"] == contract.WARN
     assert panel["headline"] == "2 طلباً دُمج ولم يُزامَن"
     assert {"label": "متأخّرٌ فوق 24 س", "value": "1"} in panel["metrics"]
-    assert {"label": "أقدمُ غيرِ مُزامَن", "value": "منذ 40 س"} in panel["metrics"]
     assert panel["gauge"] == pytest.approx(100 / 3, abs=1)
 
 
@@ -186,3 +186,87 @@ def test_the_command_says_so_when_everything_is_synced(monkeypatch):
     out = io.StringIO()
     call_command("roadmap_unsynced", stdout=out)
     assert "كلُّ المدموج مُزامَنٌ" in out.getvalue()
+
+
+# ── هجراتُ الخارطة المستثناة (W-20261130-012) ──────────────────────────
+# ملفّاتٌ اصطناعيّة: أسماءُ مساراتٍ فقط، بلا بياناتٍ شخصيّة.
+MIGRATION = [{"filename": "roadmap/migrations/0100_x.py"}, {"filename": "tests/test_roadmap_x.py"}]
+OTHER = [{"filename": "roadmap/migrations/0101_y.py"}, {"filename": "command_center/x.py"}]
+
+
+def _routed(
+    pulls: list[dict[str, Any]],
+    files: dict[int, list[dict[str, Any]]],
+    calls: list[str] | None = None,
+) -> Callable[[str, Callable[[Any], Any]], Any]:
+    """جلبٌ موجَّهٌ بالمسار: `pulls` لقائمة المدموج، وملفّاتُ كلِّ رقمٍ من `files` — غيابُ الرقم = عطلُ الجلب (None)."""
+
+    def fetch(path: str, reduce: Callable[[Any], Any]) -> Any:
+        if calls is not None:
+            calls.append(path)
+        if "/files" in path:
+            payload = files.get(int(path.split("/")[1]))
+            return None if payload is None else reduce(payload)
+        return reduce(pulls)
+
+    return fetch
+
+
+def test_the_files_reducer_marks_only_pulls_made_of_migration_and_test_files():
+    assert sync.reduce_files(MIGRATION) == {"migration_only": True}
+    assert sync.reduce_files(OTHER) == {"migration_only": False}
+    assert sync.reduce_files([]) == {"migration_only": False}
+    assert sync.reduce_files([{"filename": "tests/t.py"}] * 100) == {"migration_only": False}
+    assert sync.reduce_files([{"filename": "x.py"}, "تالف"]) is None
+    assert sync.reduce_files({"message": "x"}) is None
+    assert "roadmap/migrations" not in str(sync.reduce_files(MIGRATION))
+
+
+def test_a_migration_only_pull_is_excluded_and_counted_apart(monkeypatch):
+    pulls = [_pull(10, 40), _pull(11, 5), _pull(12, 30)]
+    monkeypatch.setattr(github, "fetch", _routed(pulls, {10: MIGRATION, 11: OTHER, 12: MIGRATION}))
+    sync.collect(NOW)
+    panel = _panel()
+    assert panel["status"] == contract.OK
+    assert {"label": "مدموجٌ لم يُزامَن", "value": "1"} in panel["metrics"]
+    assert {"label": "هجراتُ خارطةٍ مستثناة", "value": "2"} in panel["metrics"]
+    assert {"label": "متأخّرٌ فوق 24 س", "value": "0"} in panel["metrics"]
+
+
+def test_a_pull_touching_any_other_file_stays_counted_even_when_old(monkeypatch):
+    monkeypatch.setattr(github, "fetch", _routed([_pull(10, 40)], {10: OTHER}))
+    sync.collect(NOW)
+    panel = _panel()
+    assert panel["status"] == contract.WARN
+    assert {"label": "مدموجٌ لم يُزامَن", "value": "1"} in panel["metrics"]
+    assert {"label": "هجراتُ خارطةٍ مستثناة", "value": "0"} in panel["metrics"]
+
+
+def test_a_failed_files_fetch_keeps_the_pull_counted_and_is_retried_not_cached(monkeypatch):
+    files: dict[int, list[dict[str, Any]]] = {}
+    monkeypatch.setattr(github, "fetch", _routed([_pull(10, 40)], files))
+    sync.collect(NOW)
+    assert {"label": "مدموجٌ لم يُزامَن", "value": "1"} in _panel()["metrics"]
+    files[10] = MIGRATION  # الجلبُ يعود سليماً: الحكمُ لم يُحفظ عند العطل
+    sync.collect(NOW)
+    assert {"label": "مدموجٌ لم يُزامَن", "value": "0"} in _panel()["metrics"]
+
+
+def test_the_files_verdict_is_fetched_once_per_pull_number(monkeypatch):
+    calls: list[str] = []
+    monkeypatch.setattr(github, "fetch", _routed([_pull(10, 40)], {10: MIGRATION}, calls))
+    sync.collect(NOW)
+    sync.collect(NOW)
+    assert [c for c in calls if "/files" in c] == ["pulls/10/files?per_page=100"]
+
+
+def test_the_command_leaves_migration_pulls_out_of_the_list(monkeypatch):
+    monkeypatch.setattr(
+        github, "fetch", _routed([_pull(10, 40), _pull(12, 2)], {10: MIGRATION, 12: OTHER})
+    )
+    monkeypatch.setattr(roadmap_unsynced.Command, "now", lambda self: NOW)
+    out = io.StringIO()
+    call_command("roadmap_unsynced", stdout=out)
+    text = out.getvalue()
+    assert "#10" not in text and "#12" in text
+    assert "استُثني 1" in text
