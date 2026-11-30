@@ -5,7 +5,8 @@
   {% if loads %}{% include "parents/monthly/_loads.html" %}{% endif %}
   <p>
     {% if officer %}<a href="{% url 'monthly_report_manage' %}" class="btn-secondary btn-sm">إدارة دورات التقرير</a>{% endif %}
-    {% if coordinator %}<a href="{% url 'monthly_report_progress' cycle.pk %}" class="btn-secondary btn-sm">إنجاز معلمي القسم</a>{% endif %}
+    {% if board and officer %}<a href="{% url 'monthly_report_progress' board.pk %}" class="btn-secondary btn-sm">لوحة الإنجاز</a>
+    {% elif coordinator %}<a href="{% url 'monthly_report_progress' board.pk %}" class="btn-secondary btn-sm">إنجاز معلمي القسم</a>{% endif %}
   </p>
 {% endsection_card %}
 {% endif %}

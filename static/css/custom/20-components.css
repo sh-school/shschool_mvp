@@ -2420,6 +2420,8 @@ html[dir="rtl"] .search-wrap input[type="search"] { padding-inline-start: 38px; 
 /* تمييزُ الصفّ الدراسيّ بلونٍ في جداول الغياب (الملخّص الوزاريّ): تظليلٌ خفيفٌ وشريطٌ جانبيّ، لكلّ صفٍّ من السابع إلى الثاني عشر لونُه. */
 .grade-tint > td:first-child { border-inline-start: 4px solid var(--grade-hue, var(--border)); }
 .grade-tint > td { background: color-mix(in srgb, var(--grade-hue, var(--surface)) 20%, var(--surface)); }
+/* السطرُ غيرُ الصفِّ (شعبةٌ داخل خليّةٍ تجمع صفوفاً) يأخذ التظليلَ والشريطَ على نفسه. */
+.grade-tint:not(tr) { border-inline-start: 4px solid var(--grade-hue, var(--border)); background: color-mix(in srgb, var(--grade-hue, var(--surface)) 20%, var(--surface)); padding-inline: var(--sp-2); }
 .grade-g7 { --grade-hue: var(--grade-7); }
 .grade-g8 { --grade-hue: var(--grade-8); }
 .grade-g9 { --grade-hue: var(--grade-9); }

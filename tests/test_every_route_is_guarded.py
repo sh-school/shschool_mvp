@@ -60,7 +60,6 @@ GUARDED_INSIDE = {
             "monthly-report/manage/",
             "monthly-report/<uuid:cycle_id>/close/",
             "monthly-report/<uuid:cycle_id>/reopen/",
-            "monthly-report/<uuid:cycle_id>/remind/",
             "monthly-report/<uuid:cycle_id>/review/",
             "monthly-report/<uuid:cycle_id>/preview/",
             "monthly-report/<uuid:cycle_id>/approve/",
@@ -69,7 +68,8 @@ GUARDED_INSIDE = {
         "`is_officer` — منحُ «مسؤول التقرير الشهري» أو المطوّر، وغيرُه 403 (W-20261129-003)",
     ),
     "monthly-report/settings/": "`can_grant_officer` — مانحو القدرات المفوَّضة وحدَهم، وغيرُهم 403",
-    "monthly-report/<uuid:cycle_id>/progress/": "`is_officer`، أو المنسّقُ لمعلّمي قسمه قراءةً، وغيرُهما 403",
+    "monthly-report/<uuid:cycle_id>/progress/": "`is_officer`، أو المنسّقُ لقسمه وحدَه قراءةً، وغيرُهما 403",
+    "monthly-report/<uuid:cycle_id>/remind/": "`reminder_scope` — المسؤولُ للمنسّقين، والمنسّقُ لقسمه، وغيرُهما 403",
     "monthly-report/": "أحمالُ المستخدم نفسِه من الإسناد وحدَها",
     **dict.fromkeys(
         (

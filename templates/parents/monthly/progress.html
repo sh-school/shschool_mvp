@@ -8,33 +8,34 @@
 {% block content %}
 <div class="exec-dash">
   {% page_header "إنجاز التقرير الشهري" subtitle=cycle.period_line icon="trend" %}
-    {% if officer and cycle.is_open %}
+    {% if cycle.is_open %}
     <form method="post" action="{% url 'monthly_report_remind' cycle.pk %}">
       {% csrf_token %}
       <button type="submit" class="btn-primary btn-sm">تذكير من لم يكمل</button>
     </form>
-    {% endif %}
+    {% else %}<span class="badge badge--neutral">دورة مغلقة — للاطلاع</span>{% endif %}
   {% endpage_header %}
 
-  {% section_card "المعلمون" icon="checklist" flush=True empty="لا إسناد" %}{% if loads %}
-    <div class="table-wrap table-wrap-scroll">
-    <table>
-      <thead>
-        <tr><th scope="col">المعلم</th><th scope="col">الشعبة</th><th scope="col">المادة</th><th scope="col">الإنجاز</th><th scope="col">الحالة</th></tr>
-      </thead>
-      <tbody>
-        {% for load in loads %}
-        <tr class="grade-tint grade-{{ load.class_group.grade|lower }}">
-          <td>{{ load.teacher.full_name }}</td>
-          <td>{{ load.class_group }}</td>
-          <td>{{ load.subject.name_ar }}</td>
-          <td class="col-num">{{ load.percent }}% ({{ load.done }}/{{ load.total }})</td>
-          <td>{% if load.complete %}أكمل{% else %}لم يكمل{% endif %}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    </div>
-  {% endif %}{% endsection_card %}
+  {% if cycles|length > 1 %}
+  <nav aria-label="دورات التقرير">
+    {% for item in cycles %}
+    <a href="{% url 'monthly_report_progress' item.pk %}" class="btn-secondary btn-sm"{% if item.pk == cycle.pk %} aria-current="page"{% endif %}>{{ item.month|date:"Y/m" }}</a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+
+  {% kpi_strip label="إجمالي الإنجاز" %}
+    {% if board.officer %}{% kpi "إنجاز المدرسة %" board.percent %}{% else %}{% kpi "إنجاز القسم %" board.percent %}{% endif %}
+    {% kpi "الطلاب المرصودون" board.done tone="blue" %}
+    {% kpi "المطلوب رصده" board.total tone="teal" %}
+    {% kpi "معلمون مكتملون" board.complete_count tone="green" %}
+    {% kpi "غير مكتملين" board.incomplete_count tone="red" %}
+  {% endkpi_strip %}
+
+  {% for department in board.departments %}
+    {% include "parents/monthly/_department.html" %}
+  {% empty %}
+    {% empty_state "لا إسناد" %}
+  {% endfor %}
 </div>
 {% endblock %}
