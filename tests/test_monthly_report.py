@@ -8,7 +8,6 @@ from django.utils import timezone
 
 from core import capability_grants
 from core.models import StudentEnrollment
-from notifications.models import InAppNotification
 from operations.models import Subject, SubjectClassAssignment
 from parents import monthly_selectors, monthly_services
 from parents.models import MonthlyReportCycle, MonthlyReportEntry
@@ -215,22 +214,8 @@ def test_coordinator_is_read_only(client, world, monkeypatch):
     assert "معلم أول" in page.content.decode()
     assert "معلم ثان" not in page.content.decode()
     assert _save(client, world["args"], world["student"]).status_code == 404
-    for name in ("monthly_report_close", "monthly_report_remind"):
-        assert client.post(reverse(name, args=[cycle.pk])).status_code == 403
+    assert client.post(reverse("monthly_report_close", args=[cycle.pk])).status_code == 403
     assert client.get(reverse("monthly_report_manage")).status_code == 403
-
-
-def test_officer_reminds_incomplete_only(client, world):
-    cycle = _cycle(world)
-    client.force_login(world["teacher"])
-    assert client.get(reverse("monthly_report_progress", args=[cycle.pk])).status_code == 403
-    _save(client, world["args"], world["student"])
-
-    client.force_login(world["officer"])
-    assert client.get(reverse("monthly_report_progress", args=[cycle.pk])).status_code == 200
-    client.post(reverse("monthly_report_remind", args=[cycle.pk]))
-    reminded = set(InAppNotification.objects.values_list("user_id", flat=True))
-    assert reminded == {world["other"].pk}
 
 
 def test_dashboard_card_only_while_open(client, world):

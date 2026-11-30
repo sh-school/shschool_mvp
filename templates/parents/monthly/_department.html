@@ -1,0 +1,47 @@
+{% load ui %}
+{% section_card department.name icon="checklist" flush=True foldable=board.officer opened=department.opened %}
+  <p>
+    <strong>{{ department.percent }}%</strong>
+    — مكتملون: {{ department.complete_count }}، غير مكتملين: {{ department.incomplete_count }}
+  </p>
+  {% for coordinator in department.coordinators %}
+  <form method="post" action="{% url 'monthly_report_remind' cycle.pk %}">
+    {% csrf_token %}
+    <input type="hidden" name="user" value="{{ coordinator.pk }}">
+    <button type="submit" class="btn-secondary btn-sm">تذكير المنسق {{ coordinator.full_name }}</button>
+  </form>
+  {% endfor %}
+  <div class="table-wrap table-wrap-scroll">
+    <table class="mr-table">
+      <thead>
+        <tr><th scope="col">المعلم</th><th scope="col">الشعب والمواد (المرصود من المطلوب)</th><th scope="col">النسبة</th><th scope="col">الحالة</th><th scope="col">آخر إدخال</th></tr>
+      </thead>
+      <tbody>
+        {% for row in department.teachers %}
+        <tr>
+          <th scope="row">{{ row.teacher.full_name }}</th>
+          <td data-label="الشعب والمواد">
+            {% for load in row.loads %}
+            <div class="grade-tint grade-{{ load.class_group.grade|lower }}">{{ load.class_group }} — {{ load.subject.name_ar }}: {{ load.done }}/{{ load.total }}</div>
+            {% endfor %}
+          </td>
+          <td data-label="النسبة" class="col-num">{{ row.percent }}% ({{ row.done }}/{{ row.total }})</td>
+          <td data-label="الحالة">
+            {% if row.status == "complete" %}<span class="badge badge--success">مكتمل</span>
+            {% elif row.status == "running" %}<span class="badge badge--warning">جار</span>
+            {% else %}<span class="badge badge--danger">لم يبدأ</span>{% endif %}
+            {% if row.can_remind %}
+            <form method="post" action="{% url 'monthly_report_remind' cycle.pk %}">
+              {% csrf_token %}
+              <input type="hidden" name="user" value="{{ row.teacher.pk }}">
+              <button type="submit" class="btn-secondary btn-sm">تذكير</button>
+            </form>
+            {% endif %}
+          </td>
+          <td data-label="آخر إدخال">{{ row.last_at|date:"Y/m/d H:i"|default:"—" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endsection_card %}

@@ -10,6 +10,7 @@ from collections.abc import Iterable
 from datetime import date, datetime
 from typing import Any
 
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.http import HttpRequest
 from django.urls import reverse
@@ -22,6 +23,7 @@ from notifications.models import InAppNotification
 
 from . import report_services
 from .models import MonthlyReportCycle, MonthlyReportEntry, ParentReportBatch
+from .monthly_dashboard import reminder_scope
 from .monthly_pdf import report_pdf
 from .monthly_selectors import (
     CAPABILITY,
@@ -29,7 +31,6 @@ from .monthly_selectors import (
     missing_loads,
     open_cycle,
     student_reports,
-    teacher_loads,
 )
 from .report_export import month_label
 
@@ -249,25 +250,40 @@ def fill_all(
     return changed
 
 
-def remind_incomplete(cycle: MonthlyReportCycle) -> int:
-    """إشعارٌ داخل المنصّة لكلّ معلّمٍ لم يُكمل — لا رسائلَ خارجيّة."""
+def send_reminders(cycle: MonthlyReportCycle, user: Any, target_id: str = "") -> int:
+    """إشعارٌ داخل المنصّة لمن يحقّ للمستخدم تذكيرُه وعليه نواقص — لا رسائلَ خارجيّة.
+
+    القاعدةُ في `monthly_dashboard.reminder_scope`، والمنعُ هنا في الخادم.
+    """
+    scope = reminder_scope(cycle, user)
+    if not scope.allowed or (target_id and target_id not in {str(pk) for pk in scope.allowed}):
+        raise PermissionDenied
     if not cycle.is_open:
         raise MonthlyReportError("التذكير أثناء فتح الدورة فقط.")
-    pending = {
-        load.teacher.pk for load in teacher_loads(cycle.school, cycle=cycle) if not load.complete
+    targets = {
+        pk: kind for pk, kind in scope.pending.items() if not target_id or str(pk) == target_id
     }
-    deadline = timezone.localtime(cycle.closes_at)
+    if not targets:
+        raise MonthlyReportError("لا نواقص تستدعي التذكير.")
+    deadline = f"{timezone.localtime(cycle.closes_at):%Y/%m/%d %H:%M}"
+    texts = {
+        "teacher": ("أكمل رصد طلابك", reverse("monthly_report_mine")),
+        "coordinator": (
+            "تابع إنجاز معلمي قسمك",
+            reverse("monthly_report_progress", args=[cycle.pk]),
+        ),
+    }
     InAppNotification.objects.bulk_create(
         [
             InAppNotification(
-                user_id=teacher_id,
+                user_id=user_id,
                 school_id=cycle.school_id,
                 title="تذكير: التقرير الشهري",
-                body=f"أكمل رصد طلابك قبل {deadline:%Y/%m/%d %H:%M}.",
+                body=f"{texts[kind][0]} قبل {deadline}.",
                 event_type="general",
-                related_url=reverse("monthly_report_mine"),
+                related_url=texts[kind][1],
             )
-            for teacher_id in pending
+            for user_id, kind in targets.items()
         ]
     )
-    return len(pending)
+    return len(targets)

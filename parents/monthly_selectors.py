@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -40,6 +41,7 @@ class Load:
     subject: Any
     enrollments: list[StudentEnrollment]
     done: int = 0
+    last_at: datetime | None = None
 
     @property
     def total(self) -> int:
@@ -135,14 +137,20 @@ def teacher_loads(
     ).values_list("enrollment__class_group_id", "group_label", "enrollment_id"):
         members[(class_id, label)].add(enrollment_id)
 
+    # المكتملُ أكاديميٌّ وسلوكيٌّ معاً (الملاحظةُ لا تدخل)، و`touched` آخرُ إدخالٍ ولو ناقصاً.
     filled: set[tuple[Any, Any, Any]] = set()
+    touched: dict[tuple[Any, Any, Any], datetime] = {}
     if cycle is not None:
-        filled = set(
+        for student_id, class_id, subject_id, academic, behavior, updated_at in (
             MonthlyReportEntry.objects.filter(cycle=cycle, class_group_id__in=class_ids)
-            .exclude(academic="")
-            .exclude(behavior="")
-            .values_list("student_id", "class_group_id", "subject_id")
-        )
+            .exclude(academic="", behavior="")
+            .values_list(
+                "student_id", "class_group_id", "subject_id", "academic", "behavior", "updated_at"
+            )
+        ):
+            touched[(student_id, class_id, subject_id)] = updated_at
+            if academic and behavior:
+                filled.add((student_id, class_id, subject_id))
 
     loads: dict[tuple[Any, Any, Any], Load] = {}
     for row in rows:
@@ -154,7 +162,13 @@ def teacher_loads(
         done = sum(
             (e.student_id, row.class_group_id, row.subject_id) in filled for e in enrollments
         )
-        loads[key] = Load(row.teacher, row.class_group, row.subject, enrollments, done)
+        times = [
+            touched[entry_key]
+            for e in enrollments
+            if (entry_key := (e.student_id, row.class_group_id, row.subject_id)) in touched
+        ]
+        last_at = max(times, default=None)
+        loads[key] = Load(row.teacher, row.class_group, row.subject, enrollments, done, last_at)
     return list(loads.values())
 
 

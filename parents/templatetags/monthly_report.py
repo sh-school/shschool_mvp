@@ -20,11 +20,16 @@ def monthly_report_card(context: Any) -> dict[str, Any]:
     user = request.user
     cycle = selectors.open_cycle(school)
     officer = selectors.is_officer(user, school)
+    # اللوحةُ للدورة المفتوحة، وإلا لآخر دورةٍ مغلقة للاطلاع.
+    board = cycle
+    if board is None and (officer or user.get_role() == "coordinator"):
+        board = next(iter(selectors.cycles(school)), None)
     return {
         "cycle": cycle,
         "loads": selectors.teacher_loads(school, [user.pk], cycle) if cycle else [],
         "officer": officer,
-        "coordinator": bool(cycle and not officer and selectors.coordinator_teacher_ids(user)),
+        "coordinator": bool(board and selectors.coordinator_teacher_ids(user)),
+        "board": board,
     }
 
 
