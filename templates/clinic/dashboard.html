@@ -24,6 +24,10 @@
     {% if request.user|can_open:"clinic:supplies" %}
     <a href="{% url 'clinic:supplies' %}" class="btn-secondary btn-sm">{% icon "document" %} المستلزمات</a>
     {% endif %}
+    {# اللوحةُ العدديّةُ بالشرط نفسه: قمعُ الأعداد الأقلّ من 5 داخلها لا هنا #}
+    {% if request.user|can_open:"clinic:counts" %}
+    <a href="{% url 'clinic:counts' %}" class="btn-secondary btn-sm">{% icon "stats" %} اللوحة العددية</a>
+    {% endif %}
   {% endpage_header %}
 
   {% kpi_strip label="أرقام العيادة" %}

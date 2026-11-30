@@ -772,11 +772,14 @@ m-student-affairs، m-student-info) تُرسَم في DOM بلا زرٍّ يفت
 أقسامٌ بعناوينها كبقيّة القوائم (m-staff-affairs وm-quality): العيادةُ قسمٌ بروابطها — لوحتُها وعلامةُ المراعاة
 (W-20261010-045: كانت القائمةُ رابطاً واحداً إلى لوحة العيادة فلا يبلغ المديرُ الاستيرادَ منها). عمودان حين يظهر القسمان.
 {% endcomment %}
-<div class="sd-menu{% if request.user|can_open:'clinic:dashboard' and request.user|can_open:'transport:dashboard' or request.user|can_open:'clinic:dashboard' and request.user|can_open:'library:dashboard' %} sd-menu--cols-2{% endif %}" id="m-services" role="menu" aria-label="الخدمات">
-  {% if request.user|can_open:"clinic:dashboard" %}
+<div class="sd-menu{% if request.user|can_open:'clinic:dashboard' and request.user|can_open:'transport:dashboard' or request.user|can_open:'clinic:dashboard' and request.user|can_open:'library:dashboard' or request.user|can_open:'clinic:counts' and request.user|can_open:'transport:dashboard' or request.user|can_open:'clinic:counts' and request.user|can_open:'library:dashboard' %} sd-menu--cols-2{% endif %}" id="m-services" role="menu" aria-label="الخدمات">
+  {% if request.user|can_open:"clinic:dashboard" or request.user|can_open:"clinic:counts" %}
   <div class="sd-section">
   <div class="sd-label">العيادة المدرسية</div>
+  {% if request.user|can_open:"clinic:dashboard" %}
   <a href="{% url 'clinic:dashboard' %}">{% icon "clinic" %} لوحة العيادة</a>
+  {% endif %}
+  {% if request.user|can_open:"clinic:counts" %}<a href="{% url 'clinic:counts' %}">{% icon "stats" %} اللوحة العددية</a>{% endif %}
   {% if request.user|can_open:"clinic:visits_list" %}<a href="{% url 'clinic:visits_list' %}">{% icon "document" %} سجل الزيارات</a>{% endif %}
   {% if request.user|can_open:"clinic:quick_entry" %}<a href="{% url 'clinic:quick_entry' %}">{% icon "document" %} الإدخال السريع</a>{% endif %}
   {% if request.user|can_open:"clinic:exit_card" %}<a href="{% url 'clinic:exit_card' %}">{% icon "document" %} بطاقة الخروج</a>{% endif %}
