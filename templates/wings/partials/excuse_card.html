@@ -24,6 +24,15 @@
       <label class="form-label{% if not may_override %} exc-form__wide{% endif %}">بيان
         <input type="text" name="notes" class="form-control" placeholder="صلةُ القرابة، أو جهةُ الموعد…">
       </label>
+      <label class="form-label"><span>اسمُ مقدِّم الطلب <small>(اختياريّ)</small></span>
+        <input type="text" name="applicant_name" class="form-control" maxlength="150" autocomplete="off">
+      </label>
+      <label class="form-label"><span>صلةُ القرابة <small>(اختياريّ)</small></span>
+        <input type="text" name="applicant_relation" class="form-control" maxlength="40" autocomplete="off">
+      </label>
+      <label class="form-label"><span>هاتفُ مقدِّم الطلب <small>(اختياريّ)</small></span>
+        <input type="tel" name="applicant_phone" class="form-control" maxlength="20" dir="ltr" autocomplete="off">
+      </label>
       {% if may_override %}
       <label class="form-label"><span>سببُ القبول بعد المهلة <small>(إن مضى يومان دراسيّان على عودة الطالب)</small></span>
         <input type="text" name="override_reason" class="form-control">
@@ -47,7 +56,7 @@
         {% for x in excuses %}
         <tr>
           <td>{{ x.date_from|date:"d/m" }}{% if x.date_to != x.date_from %} – {{ x.date_to|date:"d/m" }}{% endif %}</td>
-          <td>{{ x.get_kind_display }}{% if x.notes %} <small>{{ x.notes }}</small>{% endif %}{% if x.status == "pending" %} <span class="status-badge status-warning">بانتظار النائب الإداريّ</span>{% elif x.status == "rejected" %} <span class="status-badge status-danger">مرفوض</span> <small>{{ x.rejection_reason }}</small>{% elif x.after_deadline %} <span class="status-badge status-info">قُبل بعد المهلة</span>{% endif %}</td>
+          <td>{{ x.get_kind_display }}{% if x.notes %} <small>{{ x.notes }}</small>{% endif %}{% if x.applicant_name or x.applicant_phone %} <small>مقدّم الطلب: {{ x.applicant_name|default:"—" }}{% if x.applicant_relation %} · {{ x.applicant_relation }}{% endif %}{% if x.applicant_phone %} · <bdi dir="ltr">{{ x.applicant_phone }}</bdi>{% endif %}</small>{% endif %}{% if x.status == "pending" %} <span class="status-badge status-warning">بانتظار النائب الإداريّ</span>{% elif x.status == "rejected" %} <span class="status-badge status-danger">مرفوض</span> <small>{{ x.rejection_reason }}</small>{% elif x.after_deadline %} <span class="status-badge status-info">قُبل بعد المهلة</span>{% endif %}</td>
           <td>{% if x.document %}<a data-app-file href="{% url 'wings:excuse_document_export' x.pk %}" class="btn-secondary btn-xs">{% icon "document" %} افتح</a>{% else %}—{% endif %}</td>
           <td><small>{% if x.status == "pending" or x.status == "rejected" or x.reviewed_by %}أرسله{% else %}قبله{% endif %} {{ x.granted_by.full_name|default:"—" }} · {{ x.granted_at|date:"d/m H:i" }}{% if x.reviewed_by %} — قرّره {{ x.reviewed_by.full_name }}{% endif %}</small></td>
           <td>

@@ -316,6 +316,27 @@ def _applicant(
     }
 
 
+def check_applicant_input(
+    *, applicant_name: str, applicant_relation: str, applicant_phone: str
+) -> None:
+    """يرفض مدخلَ مقدّم الطلب كما يرفضه حقلُه في النموذج، بدل قصٍّ صامتٍ أو هاتفٍ فارغٍ بلا خبر.
+
+    الخدمةُ نفسُها تقصّ الأطوال لمن يمرّر من غير العرض (`_applicant`)، أمّا مَن يُرسل النموذجَ فيُبلَّغ.
+    ولا تُكتب قيمُ الحقول في الرسالة: الهاتفُ بيانٌ شخصيّ.
+    """
+    name = (applicant_name or "").strip()
+    relation = (applicant_relation or "").strip()
+    phone = (applicant_phone or "").strip()
+    if len(name) > APPLICANT_NAME_MAX:
+        raise ExcuseError(f"اسمُ مقدّم الطلب أطولُ من {APPLICANT_NAME_MAX} حرفاً.")
+    if len(relation) > APPLICANT_RELATION_MAX:
+        raise ExcuseError(f"صلةُ القرابة أطولُ من {APPLICANT_RELATION_MAX} حرفاً.")
+    if len(phone) > APPLICANT_PHONE_MAX:
+        raise ExcuseError("رقمُ الهاتف أطولُ من المسموح.")
+    if phone and not any(ch.isdigit() for ch in phone):
+        raise ExcuseError("رقمُ الهاتف غيرُ صالح — اكتبه بالأرقام.")
+
+
 #: ترتيبُ مراحل التنفيذ بعد القبول (نموذج 04): الداخليُّ ثمّ الوطنيُّ ثمّ المتابعةُ والتدقيق.
 STAGE_KEYS = tuple(key for key, _ in AbsenceExcuse.STAGES)
 

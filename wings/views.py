@@ -353,7 +353,7 @@ def excuse_grant(request, class_id, student_id):
     لا يُطلب من المشرف أن يعرف أين المهلة: إن انقضت أُرسل عذرُه «بانتظار النائب»
     تلقائيّاً بالضغطة نفسها، ولا يُعيد رفعَ المستند (قرارُ 2026-09-14: أقلُّ النقرات).
     """
-    from operations.excuses import ExcuseError, grant_excuse
+    from operations.excuses import ExcuseError, check_applicant_input, grant_excuse
 
     school, klass = _own_class(request, class_id)
     student = get_object_or_404(
@@ -367,8 +367,16 @@ def excuse_grant(request, class_id, student_id):
     if date_from is None:
         messages.error(request, "اختر تاريخَ الغياب.")
         return redirect(back)
+    # مقدّمُ الطلب اختياريّ (اسمٌ وصلةٌ وهاتف) — والهاتفُ لا يُكتب في رسالةٍ ولا سجلّ.
+    applicant = {
+        "applicant_name": request.POST.get("applicant_name", ""),
+        "applicant_relation": request.POST.get("applicant_relation", ""),
+        "applicant_phone": request.POST.get("applicant_phone", ""),
+    }
     try:
+        check_applicant_input(**applicant)
         excuse = grant_excuse(
+            **applicant,
             student=student,
             school=school,
             date_from=date_from,
