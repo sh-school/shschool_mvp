@@ -10486,3 +10486,122 @@ def test_0102_publishes_nothing_a_public_repo_must_not_say():
     for bad in ("C:/", "C:\\", "D:\\", "localhost", "railway.app", "@", "8011"):
         assert bad not in text
     assert not re.search(r"\d{11}|\b[0-9a-f]{40}\b", text)
+
+
+# ── 0103: تصحيحُ نسب تقدّم بنود العيادة وفق تدقيق 2026-11-26 ──
+
+_sync103 = importlib.import_module("roadmap.migrations.0103_sync_clinic_progress_2026_11_30")
+
+
+class _Apps103:
+    @staticmethod
+    def get_model(_app, name):
+        return {"RoadmapItem": RoadmapItem}[name]
+
+
+def _cln103(code, status="doing", progress=0, **over):
+    fields = {"status": status, "progress": progress, "note": "قديمة", "title": "بندٌ"}
+    fields.update(over)
+    return RoadmapItem.objects.create(code=code, lane="product", **fields)
+
+
+def _all_expected103():
+    for spec in _sync103.ITEMS:
+        _cln103(spec["code"])
+
+
+def _spec103(code):
+    return next(s for s in _sync103.ITEMS if s["code"] == code)
+
+
+def test_0103_updates_each_expected_item_and_keeps_its_status():
+    _all_expected103()
+    assert sorted(_sync103.sync(RoadmapItem)) == sorted(s["code"] for s in _sync103.ITEMS)
+    expected = {s["code"]: s["progress"] for s in _sync103.ITEMS}
+    assert expected["CLN-00"] == 75 and expected["CLN-02"] == 90
+    for code, progress in expected.items():
+        item = RoadmapItem.objects.get(code=code)
+        assert (item.status, item.progress) == ("doing", progress)
+
+
+def test_0103_appends_the_stamped_note_with_the_remaining_text_verbatim():
+    _cln103("CLN-00")
+    _sync103.forwards(_Apps103, None)
+    item = RoadmapItem.objects.get(code="CLN-00")
+    assert item.note == (
+        "قديمة\n[2026-11-30] تقدير التقدم من تدقيق 2026-11-26. "
+        "الباقي: إغلاق البنود الفرعية المفتوحة وقياس زمن التسجيل."
+    )
+
+
+def test_0103_second_run_changes_nothing_and_note_not_repeated():
+    _all_expected103()
+    _sync103.forwards(_Apps103, None)
+    before = list(
+        RoadmapItem.objects.order_by("code").values_list("code", "status", "progress", "note")
+    )
+    assert _sync103.sync(RoadmapItem) == []
+    _sync103.forwards(_Apps103, None)
+    after = list(
+        RoadmapItem.objects.order_by("code").values_list("code", "status", "progress", "note")
+    )
+    assert after == before
+    for spec in _sync103.ITEMS:
+        note = RoadmapItem.objects.get(code=spec["code"]).note
+        assert note.count("تقدير التقدم من تدقيق") == 1
+
+
+def test_0103_note_already_stamped_is_not_appended_again():
+    stamped = "قديمة\n[2026-11-30] تقدير التقدم من تدقيق 2026-11-26. الباقي: نص قديم."
+    _cln103("CLN-07", note=stamped)
+    assert _sync103.update_item(RoadmapItem, _spec103("CLN-07")) is True
+    item = RoadmapItem.objects.get(code="CLN-07")
+    assert item.progress == 80
+    assert item.note == stamped
+
+
+def test_0103_item_the_developer_already_moved_is_not_touched():
+    _cln103("CLN-13", progress=10)
+    _cln103("CLN-14", status="todo")
+    _cln103("CLN-17", status="done", progress=100, note="تمت")
+    assert _sync103.sync(RoadmapItem) == []
+    for code, status, progress in (
+        ("CLN-13", "doing", 10),
+        ("CLN-14", "todo", 0),
+        ("CLN-17", "done", 100),
+    ):
+        item = RoadmapItem.objects.get(code=code)
+        assert (item.status, item.progress) == (status, progress)
+    assert RoadmapItem.objects.get(code="CLN-17").note == "تمت"
+
+
+def test_0103_leaves_other_items_untouched():
+    _cln103("CLN-01", progress=0)
+    _cln103("CLN-03", status="todo", progress=0, title="عنوانٌ آخر", pr="#1400")
+    _cln103("CLN-09")
+    _sync103.forwards(_Apps103, None)
+    other = RoadmapItem.objects.get(code="CLN-01")
+    assert (other.status, other.progress, other.note) == ("doing", 0, "قديمة")
+    untouched = RoadmapItem.objects.get(code="CLN-03")
+    assert (untouched.title, untouched.status, untouched.progress, untouched.pr) == (
+        "عنوانٌ آخر",
+        "todo",
+        0,
+        "#1400",
+    )
+    assert RoadmapItem.objects.get(code="CLN-09").progress == 80
+
+
+def test_0103_forwards_noop_on_empty_db_and_idempotent_after():
+    _sync103.forwards(_Apps103, None)
+    assert RoadmapItem.objects.count() == 0
+    _all_expected103()
+    _sync103.forwards(_Apps103, None)
+    _sync103.forwards(_Apps103, None)
+    assert RoadmapItem.objects.count() == len(_sync103.ITEMS)
+
+
+def test_0103_depends_on_0102():
+    assert _sync103.Migration.dependencies == [
+        ("roadmap", "0102_sync_clinic_return_followup_2026_11_30")
+    ]
