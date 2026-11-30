@@ -29,9 +29,13 @@ class Command(BaseCommand):
             return
         raw = merged.get("prs")
         prs: list[list[float]] = raw if isinstance(raw, list) else []
-        missing = sync.unsynced(prs, sync.synced_numbers())
+        missing, excluded = sync.pending(prs, sync.synced_numbers())
         mentioned = sync.mentioned_numbers()
         moment = self.now()
+        if excluded:
+            self.stdout.write(
+                f"استُثني {excluded} طلباً ملفّاتُه هجراتُ الخارطة واختباراتُها فقط (لا بندَ لها)."
+            )
         if not missing:
             self.stdout.write("كلُّ المدموج مُزامَنٌ في حقل الطلب.")
             return
