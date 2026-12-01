@@ -44,6 +44,8 @@ class WingCard:
     student_count: int
     #: من يحمل الجناحَ اليوم — بديلٌ إن غُطّي، وإلّا الأصيل.
     holder: object
+    #: صاحبُ التعيين الساري («الأصيل») ولو غُطّي الجناح.
+    principal: object
     coverage: object
     #: أجراسُ الجناح كما هي — لا كما ترنّ اليوم.
     bands: list
@@ -203,7 +205,6 @@ def floors_overview(
     """
     wings = list(
         Wing.objects.filter(school=school, academic_year=year, is_active=True)
-        .select_related("supervisor")
         .prefetch_related(
             Prefetch(
                 "class_groups",
@@ -237,12 +238,14 @@ def floors_overview(
         cover = wing.active_coverage(day)
         bands = bands_of(wing.live_sections)
         bells = [table[band.code] for band in bands if band.code in table]
+        assignment = wing.assignment_on("wing_supervisor", day)
         cards.append(
             WingCard(
                 wing=wing,
                 sections=wing.live_sections,
                 student_count=counts.get(wing.id, 0),
                 holder=wing.current_supervisor(day),
+                principal=assignment.user if assignment else None,
                 coverage=cover,
                 bands=bands,
                 bells=bells,
@@ -275,7 +278,7 @@ def substitute_pool(school, wing=None, on_date=None):
     `clean()` يمنع الخطأ لا القائمة.
     """
     day = on_date or timezone.localdate()
-    # «أصيلُ جناح كذا» بمن يحمله يومَ العرض (تعيينٌ أو أصيلٌ قديم) لا بحقل `supervisor` وحدَه.
+    # «أصيلُ جناح كذا» بمن يحمله يومَ العرض (إنابةٌ أو تعيين).
     held = {
         holder.pk: wing.name
         for wing in Wing.objects.filter(school=school, is_active=True).prefetch_related(
@@ -316,7 +319,6 @@ def coverage_rows(school, year: str, on_date=None):
     day = on_date or timezone.localdate()
     wings = (
         Wing.objects.filter(school=school, academic_year=year, is_active=True)
-        .select_related("supervisor")
         .prefetch_related(
             Prefetch(
                 "coverages",
@@ -329,11 +331,13 @@ def coverage_rows(school, year: str, on_date=None):
     rows = []
     for wing in wings:
         active = wing.active_coverage(day)
+        assignment = wing.assignment_on("wing_supervisor", day)
         rows.append(
             {
                 "wing": wing,
                 "coverage": active,
                 "holder": wing.current_supervisor(day),
+                "principal": assignment.user if assignment else None,
                 "history": sorted(
                     (c for c in wing.coverages.all() if not c.covers(day)),
                     key=lambda c: c.start_date,
@@ -599,8 +603,11 @@ def wings_of(user: CustomUser, school: School, year: str) -> list[Wing]:
     """
     all_wings = list(
         Wing.objects.filter(school=school, academic_year=year, is_active=True)
-        .select_related("supervisor")
-        .prefetch_related("coverages", "assignments", "class_groups")
+        .prefetch_related(
+            Prefetch("coverages", queryset=WingCoverage.objects.select_related("substitute")),
+            Prefetch("assignments", queryset=WingAssignment.objects.select_related("user")),
+            "class_groups",
+        )
         .order_by("order", "code")
     )
     if user.is_superuser or user.get_role() in (
@@ -619,7 +626,7 @@ def no_wing_notice(user: CustomUser, school: School, year: str, day: dt.date) ->
     """نصٌّ عربيٌّ يفسّر لِمَ لا جناحَ يحمله هذا المستخدمُ اليوم ومن يُراجَع، وإلّا ``None``.
 
     القيادةُ ومن يرى الأجنحةَ كلَّها لا يُفسَّر لهم شيء. والسببُ أحدُ ثلاثة: تكليفُ بديلٍ
-    انتهى، أو لا جناحَ مُسنَداً له في العام (الجناحُ يُسنده مديرُ المدرسة من لوحة الإدارة)،
+    انتهى، أو لا جناحَ مُسنَداً له في العام (الجناحُ يُسنَد من شاشة «إدارة الأجنحة»)،
     أو دورٌ لا يحمل جناحاً إلّا بتكليف. النصُّ بلا أسماءٍ ولا أرقامٍ شخصيّة.
     """
     if wings_of(user, school, year):
@@ -636,8 +643,8 @@ def no_wing_notice(user: CustomUser, school: School, year: str, day: dt.date) ->
         )
     if user.get_role() == "admin_supervisor":
         return (
-            f"لا جناحَ مُسنَدٌ إليك في العام الدراسيّ {year}. يُسنِد مديرُ المدرسة الجناحَ من لوحة "
-            "الإدارة — راجع مدير المدرسة."
+            f"لا جناحَ مُسنَدٌ إليك في العام الدراسيّ {year}. يُسنَد الجناحُ من شاشة "
+            "«إدارة الأجنحة» — راجع مدير المدرسة."
         )
     return (
         "حسابُك لا يحمل جناحاً إلّا بتكليفٍ بديلاً، ولا تكليفَ ساريَ اليوم. "

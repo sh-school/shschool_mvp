@@ -11,8 +11,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.academic_calendar import academic_year_for_school
-from core.models import ClassGroup, Wing, WingCoverage
+from core.models import ClassGroup, WingCoverage
 from tests.conftest import MembershipFactory, RoleFactory, UserFactory
+from tests.wing_helpers import held_wing
 
 pytestmark = pytest.mark.django_db
 
@@ -42,7 +43,7 @@ def principal(school):
 
 @pytest.fixture
 def wing(school, owner):
-    return Wing.objects.create(
+    return held_wing(
         school=school,
         code="w4",
         name="جناح 4",
@@ -74,7 +75,7 @@ def test_supervisor_without_a_wing_this_year_is_told_why_and_whom_to_ask(client_
 def test_wing_of_a_previous_year_does_not_count(client_as, school):
     """جناحٌ أصيلُه المستخدمُ لكن لعامٍ آخر لا يُحمل اليوم: الإسنادُ يخصّ العام الحالي."""
     user = _staff(school, "admin_supervisor", "29400000104")
-    Wing.objects.create(
+    held_wing(
         school=school, code="w1", name="جناح قديم", academic_year="2000-2001", supervisor=user
     )
     body = client_as(user).get(reverse("wings:record_index")).content.decode()

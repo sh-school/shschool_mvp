@@ -13,7 +13,7 @@ import pytest
 from django.core.exceptions import PermissionDenied
 from django.urls import reverse
 
-from core.models import AuditLog, ParentStudentLink, Wing
+from core.models import AuditLog, ParentStudentLink
 from operations.models import (
     AbsenceActionLog,
     AbsenceContactLog,
@@ -37,6 +37,7 @@ from tests.test_period_register import (  # noqa: F401
     teacher,
     year,
 )
+from tests.wing_helpers import held_wing
 
 pytestmark = pytest.mark.django_db
 
@@ -90,9 +91,7 @@ def staff(school):
 def second_wing(school, year):
     """جناحٌ ثانٍ بمشرفه وطالبٍ غائبٍ فيه."""
     sup = _staff(school, "admin_supervisor", "مشرف الجناح الثاني", "29300000105")
-    wing = Wing.objects.create(
-        school=school, code="w2", name="جناح 2", academic_year=year, supervisor=sup
-    )
+    wing = held_wing(school=school, code="w2", name="جناح 2", academic_year=year, supervisor=sup)
     klass2 = ClassGroupFactory(
         school=school, grade="G8", section="1", level_type="prep", academic_year=year, wing=wing
     )

@@ -204,10 +204,6 @@ class Wing(WingHoldersMixin, models.Model):
     #: قائمةٌ واحدةٌ يقرؤها الجرسُ والجناح — راجع `FLOORS` في صدر الملفّ.
     FLOORS = FLOORS
 
-    #: من يصلح مشرفاً لجناح. والنائبُ الإداريُّ منهم لأنّه يرث المشرف
-    #: (`core/permissions.py`) — فيصحّ أن يحمل جناحاً عند النقص.
-    SUPERVISOR_ROLES = ("admin_supervisor", "vice_admin")
-
     id = models.UUIDField(primary_key=True, default=_uuid, editable=False)
     school = models.ForeignKey(
         School, on_delete=models.CASCADE, related_name="wings", verbose_name="المدرسة"
@@ -216,8 +212,8 @@ class Wing(WingHoldersMixin, models.Model):
     name = models.CharField(max_length=60, verbose_name="الاسم")
     floor = models.CharField(max_length=6, choices=FLOORS, default="ground", verbose_name="الطابق")
     order = models.PositiveSmallIntegerField(default=0, verbose_name="الترتيب")
-    #: يبقى فارغاً حتّى تسمّي الإدارةُ المشرفين — وجناحٌ بلا مشرفٍ حالةٌ
-    #: تُعرض وتُنبَّه، لا حالةٌ يُمنع حفظُها.
+    #: مهجورٌ لا يُقرأ ولا يُكتب: المشرفُ في `WingAssignment` وأهليّتُه في `clean()` هناك.
+    #: يُحذف هو وقيدُه في طلبٍ لاحقٍ بعد استقرار هذا الإصدار (توسيعٌ ثمّ تقليص).
     supervisor = models.ForeignKey(
         CustomUser,
         on_delete=models.SET_NULL,
@@ -252,24 +248,6 @@ class Wing(WingHoldersMixin, models.Model):
                 name="unique_wing_supervisor_per_year",
             ),
         ]
-
-    def clean(self):
-        """مشرفُ الجناح عضوٌ نشطٌ بدورٍ يسمح — لا أيُّ مستخدمٍ في القاعدة."""
-        super().clean()
-        if self.supervisor_id is None or self.school_id is None:
-            return
-        from .access import Membership
-
-        eligible = Membership.objects.filter(
-            user_id=self.supervisor_id,
-            school_id=self.school_id,
-            is_active=True,
-            role__name__in=self.SUPERVISOR_ROLES,
-        ).exists()
-        if not eligible:
-            raise ValidationError(
-                {"supervisor": "مشرفُ الجناح عضوٌ نشطٌ بدور «مشرف إداريّ» أو «النائب الإداريّ»."}
-            )
 
     @property
     def sections(self):
@@ -442,6 +420,22 @@ class WingCoverage(models.Model):
     def covers(self, day) -> bool:
         return self.start_date <= day and (self.end_date is None or day <= self.end_date)
 
+    def _substitute_is_the_holder(self) -> bool:
+        """أمعيَّنٌ البديلُ نفسُه على هذا الجناح بالدور المُنابِ فيه خلال مدّة الإنابة؟"""
+        from .wing_assignment import WingAssignment
+
+        if not self.start_date:
+            return False
+        rows = WingAssignment.objects.filter(
+            Q(end_date__isnull=True) | Q(end_date__gte=self.start_date),
+            wing_id=self.wing_id,
+            role=self.role,
+            user_id=self.substitute_id,
+        )
+        if self.end_date:
+            rows = rows.filter(start_date__lte=self.end_date)
+        return rows.exists()
+
     def clean(self):
         """أربعةُ شروطٍ يبلغها المُدخِلُ في حقله، لا رفضاً من المحرّك بلا بيان."""
         super().clean()
@@ -451,7 +445,7 @@ class WingCoverage(models.Model):
             errors["end_date"] = "النهايةُ قبل البداية."
 
         if self.substitute_id and self.wing_id:
-            if self.substitute_id == self.wing.supervisor_id:
+            if self._substitute_is_the_holder():
                 errors["substitute"] = "البديلُ هو الأصيلُ نفسُه — لا تغطيةَ في ذلك."
             else:
                 from .access import Membership
@@ -548,7 +542,7 @@ class ClassGroup(models.Model):
         related_name="class_groups",
         verbose_name="الجناح",
     )
-    #: مهجورٌ منذ 2026-09-12 لصالح `wing.supervisor`: كان حقلاً شبهَ ميّتٍ
+    #: مهجورٌ منذ 2026-09-12 لصالح تعيينات الجناح: كان حقلاً شبهَ ميّتٍ
     #: يُعرض اسمُه في شاشةٍ واحدة ولا يُستعلَم عنه، والإشرافُ صار على الجناح
     #: لا على الشعبة. يُحذف بعد نقل استخدامه الأخير.
     supervisor = models.ForeignKey(

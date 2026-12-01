@@ -16,6 +16,7 @@ from operations.models import Session, StudentAttendance
 from tests.attendance_fixtures import *  # noqa: F401,F403
 from tests.attendance_fixtures import ENROLLED, SUNDAY, _staff
 from tests.conftest import ClassGroupFactory, StudentEnrollmentFactory, UserFactory
+from tests.wing_helpers import held_wing
 
 pytestmark = pytest.mark.django_db
 
@@ -54,7 +55,7 @@ def _day_of(school, klass, teacher, student):
 
 @pytest.fixture
 def other_wing_section(school, year, teacher, other_teacher, band):
-    other = Wing.objects.create(
+    other = held_wing(
         school=school,
         code="w2",
         name="جناح 2",
@@ -137,7 +138,7 @@ def test_the_other_wings_holder_sees_the_other_wing_and_not_this_one(
     """التناظر: المشرفُ الآخر يقرأ جناحَه وحدَه — لا يصله ما لجناح الأوّل (W-20261008-007)."""
     _day_of(school, klass, teacher, kid)
     section, _student = other_wing_section
-    other_holder = Wing.objects.get(code="w2", school=school).supervisor
+    other_holder = Wing.objects.get(code="w2", school=school).current_supervisor()
 
     data = client_as(other_holder).get(URL).json()
 

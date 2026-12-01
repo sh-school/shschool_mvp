@@ -19,7 +19,6 @@ import pytest
 from django.urls import reverse
 
 from core.export_utils import get_export_context
-from core.models import Wing
 from core.pdf_utils import _content_disposition
 from tests.conftest import MembershipFactory, RoleFactory, UserFactory
 from tests.test_period_register import (  # noqa: F401 — تجهيزاتُ الكشف نفسُها
@@ -33,6 +32,7 @@ from tests.test_period_register import (  # noqa: F401 — تجهيزاتُ ال
     teacher,
     year,
 )
+from tests.wing_helpers import held_wing
 from wings.register import section_register, wing_register
 
 pytestmark = pytest.mark.django_db
@@ -367,9 +367,7 @@ class TestOnlyHisOwnWing:
         MembershipFactory(
             user=other, school=school, role=RoleFactory(school=school, name="admin_supervisor")
         )
-        Wing.objects.create(
-            school=school, code="w2", name="جناح 2", academic_year=year, supervisor=other
-        )
+        held_wing(school=school, code="w2", name="جناح 2", academic_year=year, supervisor=other)
 
         assert client_as(other).get(_section_url(klass, "xlsx")).status_code == 404
         assert client_as(other).get(_wing_url(klass.wing.code, "xlsx")).status_code == 404

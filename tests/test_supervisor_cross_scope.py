@@ -21,7 +21,7 @@ from django.core.files.storage import default_storage
 from django.http import Http404
 from django.urls import reverse
 
-from core.models import StudentEnrollment, Wing
+from core.models import StudentEnrollment
 from core.navigation import can_open
 from exam_control.models import ExamIncident, ExamSession
 from exam_control.services import ExamControlService
@@ -34,6 +34,7 @@ from tests.conftest import (
     StudentEnrollmentFactory,
     UserFactory,
 )
+from tests.wing_helpers import held_wing
 from wings.scope import student_scope
 
 pytestmark = pytest.mark.django_db
@@ -64,7 +65,7 @@ def supervisor(school, seeded_calendar):
 
 @pytest.fixture
 def klass(school, seeded_calendar, supervisor):
-    wing = Wing.objects.create(
+    wing = held_wing(
         school=school,
         code="w1",
         name="جناح 1",
@@ -84,7 +85,7 @@ def klass(school, seeded_calendar, supervisor):
 @pytest.fixture
 def other_klass(school, seeded_calendar):
     other = _member(school, "admin_supervisor", "مشرف الجناح الثاني", "29400000002")
-    wing = Wing.objects.create(
+    wing = held_wing(
         school=school, code="w2", name="جناح 2", academic_year=seeded_calendar, supervisor=other
     )
     return ClassGroupFactory(

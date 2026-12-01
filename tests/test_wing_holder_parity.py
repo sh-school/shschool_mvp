@@ -14,8 +14,9 @@ from core.academic_calendar import academic_year_for_school
 from core.capabilities import has_capability
 from core.capabilities.base import WING_PARITY_EXCEPTIONS
 from core.capabilities.registry import registry
-from core.models import Wing, WingAssignment
+from core.models import WingAssignment
 from tests.conftest import MembershipFactory, RoleFactory, UserFactory
+from tests.wing_helpers import held_wing
 
 pytestmark = [pytest.mark.django_db, pytest.mark.pin_clock]
 
@@ -27,7 +28,7 @@ def _user(school, role, nid):
 
 
 def _wing(school, supervisor):
-    return Wing.objects.create(
+    return held_wing(
         school=school,
         code="wp",
         name="wp",

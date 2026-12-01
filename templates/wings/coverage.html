@@ -22,7 +22,7 @@
     غيابَ الأسبوع الماضي يحتاج أن يعرف من كان يرصده.{% endcallout %}
   {% endpage_header %}
 
-  
+
 
   <div class="wing-row">
   {% for row in rows %}
@@ -47,8 +47,8 @@
       </div>
 
       {% if row.coverage %}
-        {% if row.wing.supervisor %}
-          <div class="wing-box__count">الأصيل: <b>{{ row.wing.supervisor.full_name }}</b></div>
+        {% if row.principal %}
+          <div class="wing-box__count">الأصيل: <b>{{ row.principal.full_name }}</b></div>
         {% endif %}
         {% if row.coverage.note %}<div class="wing-box__count">{{ row.coverage.note }}</div>{% endif %}
         {% if row.coverage.end_date %}

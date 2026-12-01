@@ -10,6 +10,7 @@
 ينكسر كلُّ تعميمٍ لاحق.
 """
 
+import datetime as dt
 import io
 
 import pytest
@@ -19,7 +20,7 @@ from django.db import IntegrityError, transaction
 
 from core.academic_calendar import academic_year_for_school
 from core.management.commands.seed_wings import WINGS, wing_of_section
-from core.models import ClassGroup, TimeBand, Wing
+from core.models import ClassGroup, TimeBand, Wing, WingAssignment
 from tests.conftest import (
     ClassGroupFactory,
     MembershipFactory,
@@ -237,17 +238,17 @@ class TestTheCountIsTheEnrolled:
         assert _wing(school, "w2", year).student_count == 0
 
 
+def _assignment(school, year, user):
+    """تعيينٌ غيرُ محفوظٍ لجناحٍ محفوظ — الأهليّةُ تُفحص في `WingAssignment.clean`."""
+    wing = Wing.objects.create(school=school, code="w1", name="جناح 1", academic_year=year)
+    return WingAssignment(
+        wing=wing, role="wing_supervisor", user=user, start_date=dt.date(2026, 9, 1)
+    )
+
+
 class TestTheSupervisorIsNotAnyUser:
     def test_an_admin_supervisor_passes(self, school, admin_supervisor_user, year):
-        wing = Wing(
-            school=school,
-            code="w1",
-            name="جناح 1",
-            academic_year=year,
-            supervisor=admin_supervisor_user,
-        )
-
-        wing.full_clean()  # لا يرفع
+        _assignment(school, year, admin_supervisor_user).full_clean()  # لا يرفع
 
     def test_the_admin_deputy_passes_too(self, school, year):
         """النائبُ الإداريُّ يرث المشرف في الصلاحيّات — فيصحّ أن يحمل جناحاً عند النقص."""
@@ -256,18 +257,12 @@ class TestTheSupervisorIsNotAnyUser:
             user=user, school=school, role=RoleFactory(school=school, name="vice_admin")
         )
 
-        Wing(
-            school=school, code="w1", name="جناح 1", academic_year=year, supervisor=user
-        ).full_clean()
+        _assignment(school, year, user).full_clean()
 
     def test_a_teacher_is_refused(self, school, teacher_user, year):
-        wing = Wing(
-            school=school, code="w1", name="جناح 1", academic_year=year, supervisor=teacher_user
-        )
-
         with pytest.raises(ValidationError) as err:
-            wing.full_clean()
-        assert "supervisor" in err.value.message_dict
+            _assignment(school, year, teacher_user).full_clean()
+        assert "user" in err.value.message_dict
 
     def test_a_supervisor_of_another_school_is_refused(self, school, year):
         from tests.conftest import SchoolFactory
@@ -279,9 +274,7 @@ class TestTheSupervisorIsNotAnyUser:
         )
 
         with pytest.raises(ValidationError):
-            Wing(
-                school=school, code="w1", name="جناح 1", academic_year=year, supervisor=stranger
-            ).full_clean()
+            _assignment(school, year, stranger).full_clean()
 
     def test_a_wing_without_a_supervisor_is_saveable(self, school, year):
         """جناحٌ بلا مشرفٍ حالةٌ تُعرض وتُنبَّه، لا حالةٌ يُمنع حفظُها."""

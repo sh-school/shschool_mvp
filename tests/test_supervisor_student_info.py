@@ -14,7 +14,7 @@ import datetime as dt
 import pytest
 from django.urls import reverse
 
-from core.models import AuditLog, Wing
+from core.models import AuditLog
 from student_info.models import StudentNote
 from tests.conftest import (
     ClassGroupFactory,
@@ -23,6 +23,7 @@ from tests.conftest import (
     StudentEnrollmentFactory,
     UserFactory,
 )
+from tests.wing_helpers import held_wing
 
 pytestmark = pytest.mark.django_db
 
@@ -62,7 +63,7 @@ def other_supervisor(school, year):
 
 @pytest.fixture
 def klass(school, year, supervisor):
-    wing = Wing.objects.create(
+    wing = held_wing(
         school=school, code="w1", name="جناح 1", academic_year=year, supervisor=supervisor
     )
     return ClassGroupFactory(
@@ -72,7 +73,7 @@ def klass(school, year, supervisor):
 
 @pytest.fixture
 def other_klass(school, year, other_supervisor):
-    wing = Wing.objects.create(
+    wing = held_wing(
         school=school, code="w2", name="جناح 2", academic_year=year, supervisor=other_supervisor
     )
     return ClassGroupFactory(

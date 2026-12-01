@@ -7,7 +7,6 @@ from django.utils import timezone
 
 from behavior.models import BehaviorInfraction
 from core.academic_calendar import academic_year_for_school
-from core.models import Wing
 from operations.models import PeriodConfirmation, Session, StudentAttendance, Subject
 from operations.period_register import sync_escapes
 from tests.conftest import (
@@ -17,6 +16,7 @@ from tests.conftest import (
     StudentEnrollmentFactory,
     UserFactory,
 )
+from tests.wing_helpers import held_wing
 
 pytestmark = pytest.mark.django_db
 
@@ -73,9 +73,7 @@ def supervisor(school, klass, year):
     MembershipFactory(
         user=user, school=school, role=RoleFactory(school=school, name="admin_supervisor")
     )
-    wing = Wing.objects.create(
-        school=school, code="w1", name="جناح 1", academic_year=year, supervisor=user
-    )
+    wing = held_wing(school=school, code="w1", name="جناح 1", academic_year=year, supervisor=user)
     klass.wing = wing
     klass.save(update_fields=["wing"])
     return user
