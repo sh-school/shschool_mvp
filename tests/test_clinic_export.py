@@ -4,6 +4,7 @@ import datetime as dt
 from io import BytesIO
 
 import pytest
+from django.urls import reverse
 from django.utils import timezone
 from openpyxl import load_workbook
 
@@ -12,6 +13,8 @@ from clinic import export as ce
 from clinic.models import ClinicVisit
 from core.capabilities.access import has_capability
 from core.exports import registry
+from core.exports.runner import run_job
+from core.models import AuditLog, ExportJob
 
 pytestmark = pytest.mark.django_db
 
@@ -205,3 +208,80 @@ def test_monthly_pdf_is_landscape_with_confidentiality_and_manager_approval(
     assert page.width > page.height
     assert "سرّي" in html and "اعتماد مدير المدرسة" in html
     assert student_user.full_name not in html
+
+
+# ── العرض الرفيع للتقرير الشهريّ على شاشة الإحصاءات (W-20261130-006: CLN-09 وCLN-14) ──
+# الأرقام الاصطناعيّة وحدها في هذا الملف؛ والشهرُ يُمرَّر صراحةً فلا يقرأ الاختبارُ اليوم.
+MONTHLY_ROUTES = [
+    ("clinic:monthly_export_xlsx", "clinic.monthly_xlsx", ce.XLSX_TYPE, b"PK"),
+    ("clinic:monthly_export_pdf", "clinic.monthly_pdf", "application/pdf", b"%PDF"),
+]
+
+
+@pytest.mark.parametrize("url_name,kind,content_type,magic", MONTHLY_ROUTES)
+def test_nurse_downloads_the_monthly_file_and_the_export_is_audited(
+    client_as, nurse_user, school, student_user, monkeypatch, url_name, kind, content_type, magic
+):
+    # التصديرُ يمرّ على الوظيفة الخلفيّة كسائر التصديرات: الطلبُ يُنشئ الصفَّ ويكتب سطرَ التدقيق،
+    # ثمّ يُشغَّل العاملُ يدويّاً فيُبنى الملفُّ بالباني المسجَّل نفسه ويُنزَّل.
+    monkeypatch.setattr("core.tasks.run_export_job.apply_async", lambda *a, **k: None)
+    _visit(school, student_user, nurse_user, _in_month(), service_code="bandage")
+    client = client_as(nurse_user)
+    before = AuditLog.objects.filter(action="export", object_repr__startswith=kind).count()
+
+    resp = client.get(
+        reverse(url_name) + "?year=2026&month=9", HTTP_X_REQUESTED_WITH="XMLHttpRequest"
+    )
+
+    assert resp.status_code == 202
+    job = ExportJob.objects.get(kind=kind)
+    assert "month=9" in job.query_string and "year=2026" in job.query_string
+    assert (
+        AuditLog.objects.filter(action="export", object_repr__startswith=kind).count() == before + 1
+    )
+    run_job(str(job.id))
+    job.refresh_from_db()
+    assert job.status == "done" and job.content_type == content_type
+
+    download = client.get(reverse("export_download", args=[job.id]))
+    assert download.status_code == 200
+    assert download["Content-Type"] == content_type
+    assert download.content.startswith(magic)
+    # لا اسمَ طالبٍ في سطر التدقيق ولا في اسم الملف (PDPPL)
+    audit = AuditLog.objects.filter(action="export", object_repr__startswith=kind).latest(
+        "timestamp"
+    )
+    assert student_user.full_name not in f"{audit.object_repr} {audit.changes}"
+
+
+@pytest.mark.parametrize("who", ["teacher_user", "psychologist_user"])
+@pytest.mark.parametrize("url_name", [route[0] for route in MONTHLY_ROUTES])
+def test_users_without_clinic_export_get_403_on_the_monthly_files(
+    client_as, request, who, url_name
+):
+    user = request.getfixturevalue(who)
+    assert not has_capability(user, "clinic.export")
+    resp = client_as(user).get(reverse(url_name) + "?year=2026&month=9")
+    assert resp.status_code == 403
+    assert not ExportJob.objects.filter(requested_by=user).exists()
+
+
+def test_statistics_shows_the_monthly_buttons_only_to_the_export_holder(
+    client_as, nurse_user, teacher_user, psychologist_user
+):
+    xlsx = reverse("clinic:monthly_export_xlsx")
+    pdf = reverse("clinic:monthly_export_pdf")
+    page = client_as(nurse_user).get(reverse("clinic:statistics") + "?period=2026-09")
+    assert page.status_code == 200
+    body = page.content.decode()
+    assert f"{xlsx}?year=2026&amp;month=9" in body
+    assert f"{pdf}?year=2026&amp;month=9" in body
+
+    for user in (teacher_user, psychologist_user):
+        body = client_as(user).get(reverse("clinic:statistics")).content.decode()
+        assert xlsx not in body and pdf not in body
+
+
+def test_a_broken_period_falls_back_to_the_previous_month_without_an_error(client_as, nurse_user):
+    page = client_as(nurse_user).get(reverse("clinic:statistics") + "?period=2026-13-x")
+    assert page.status_code == 200

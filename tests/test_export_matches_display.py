@@ -176,6 +176,12 @@ EXEMPT: dict[str, str] = {
         _NEEDS_SETUP,
     ),
     "templates/behavior/statistics.html": _STATS,
+    # W-20261130-006: شهرُها يُختار بحقل `period` ويُترجم إلى year/month في الزرّ، فلا يطابق معاملُ الصفحةِ رابطَ التصدير حرفيّاً؛
+    # تغطّيه اختباراتُ tests/test_clinic_export.py (الزرّان للحامل وحده، والشهرُ الفاسدُ يعود للشهر الماضي).
+    "templates/clinic/statistics.html": (
+        "صفحةُ إحصاءاتِ العيادة: شهرُ التقرير يُختار بحقل `period` ويُترجَم في `export_query` إلى year/month، "
+        "والزرّان يظهران لحامل clinic.export وحده"
+    ),
 }
 
 
