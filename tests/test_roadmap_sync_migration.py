@@ -10736,3 +10736,134 @@ def test_0104_spec_codes_and_dependency_on_0103():
     ]
     assert [s["expected"] for s in _sync104.ITEMS] == [83, 80, 83, 83, 80]
     assert _sync104.Migration.dependencies == [("roadmap", "0103_sync_clinic_progress_2026_11_30")]
+
+
+# ── 0105: سدُّ فجوة المزامنة — U-11 وحقلا الطلبات في N-181 وR-5 وبندان جديدان (2026-11-30) ──
+
+_sync105 = importlib.import_module("roadmap.migrations.0105_sync_unsynced_merged_2026_11_30")
+
+
+class _Apps105:
+    @staticmethod
+    def get_model(_app, name):
+        return {"RoadmapItem": RoadmapItem}[name]
+
+
+def _item105(code, status="todo", progress=0, **over):
+    fields = {"status": status, "progress": progress, "note": "قديمة", "title": "بندٌ", "pr": ""}
+    fields.update(over)
+    return RoadmapItem.objects.create(code=code, lane="product", **fields)
+
+
+def test_0105_u11_todo_zero_becomes_done_with_date_prs_and_note():
+    from datetime import date
+
+    _item105("U-11")
+    assert _sync105.sync_u11(RoadmapItem) is True
+    item = RoadmapItem.objects.get(code="U-11")
+    assert (item.status, item.progress, item.end_date) == ("done", 100, date(2026, 11, 28))
+    assert item.pr == "#1527 #1541 #1544"
+    assert item.note == (
+        "قديمة\n[2026-11-30] منجز ومنشور: المحو يجهّل السجل الأكاديمي ولا يحذفه، "
+        "ولا ينفَّذ إلا بتوقيعين أحدهما لمسؤول حماية البيانات."
+    )
+
+
+def test_0105_u11_is_left_when_status_or_progress_differs():
+    _item105("U-11", status="todo", progress=10, pr="#1527")
+    assert _sync105.sync_u11(RoadmapItem) is False
+    item = RoadmapItem.objects.get(code="U-11")
+    assert (item.status, item.progress, item.pr, item.note) == ("todo", 10, "#1527", "قديمة")
+    RoadmapItem.objects.filter(code="U-11").update(status="doing", progress=0)
+    assert _sync105.sync_u11(RoadmapItem) is False
+    assert RoadmapItem.objects.get(code="U-11").status == "doing"
+
+
+def test_0105_pr_field_of_n181_changes_only_on_exact_match():
+    _item105("N-181", status="doing", progress=80, pr="#1555 #1556 #1557 #1564", note="ملاحظة")
+    _item105("R-5", status="done", progress=100, pr="#504 #1373")
+    _sync105.forwards(_Apps105, None)
+    n181 = RoadmapItem.objects.get(code="N-181")
+    assert n181.pr == "#1555 #1556 #1557 #1564 #1563"
+    assert (n181.status, n181.progress, n181.note) == ("doing", 80, "ملاحظة")
+    assert RoadmapItem.objects.get(code="R-5").pr == "#504 #1373"
+
+
+def test_0105_pr_field_of_r5_changes_on_exact_match_only_its_pr():
+    _item105("R-5", status="done", progress=100, pr="#504")
+    _sync105.forwards(_Apps105, None)
+    item = RoadmapItem.objects.get(code="R-5")
+    assert item.pr == "#504 #1489"
+    assert (item.status, item.progress, item.note) == ("done", 100, "قديمة")
+
+
+def test_0105_new_items_are_created_once_with_listed_fields():
+    from datetime import date
+
+    _item105("X-01", status="doing", progress=50)
+    _sync105.forwards(_Apps105, None)
+    _sync105.forwards(_Apps105, None)
+    assert RoadmapItem.objects.filter(code="N-184").count() == 1
+    assert RoadmapItem.objects.filter(code="N-185").count() == 1
+    n184 = RoadmapItem.objects.get(code="N-184")
+    assert (n184.src, n184.lane, n184.status, n184.progress) == ("N", "quality", "done", 100)
+    assert (n184.start_date, n184.end_date) == (date(2026, 11, 19), date(2026, 11, 20))
+    assert n184.date_basis == "من تواريخ الدمج؛ سُجّل 2026-11-30"
+    assert (n184.effort, n184.gate, n184.pr) == (
+        2.0,
+        "",
+        "#1462 #1467 #1468 #1471 #1472 #1473 #1474 #1476 #1483 #1490",
+    )
+    assert n184.note == "[2026-11-30] بند جديد لتسجيل طلبات مدموجة."
+    n185 = RoadmapItem.objects.get(code="N-185")
+    assert (n185.lane, n185.status, n185.progress) == ("frontend", "done", 100)
+    assert (n185.start_date, n185.end_date) == (date(2026, 11, 26), date(2026, 11, 28))
+    assert n185.pr == "#1524 #1542 #1548"
+    assert n185.criterion == "الطلبات المذكورة مدموجة ومنشورة."
+
+
+def test_0105_existing_code_is_left_untouched_and_other_new_item_still_created():
+    _item105("N-184", status="doing", progress=40, title="عنوانٌ للمالك")
+    _sync105.forwards(_Apps105, None)
+    n184 = RoadmapItem.objects.get(code="N-184")
+    assert (n184.title, n184.status, n184.progress) == ("عنوانٌ للمالك", "doing", 40)
+    assert RoadmapItem.objects.filter(code="N-185").count() == 1
+
+
+def test_0105_pr_already_carried_by_another_item_does_not_block_creation():
+    _item105("N-155", status="done", progress=100, pr="#1462 #1483 #1490")
+    _sync105.forwards(_Apps105, None)
+    assert RoadmapItem.objects.filter(code="N-184").exists() is True
+    assert RoadmapItem.objects.filter(code="N-185").exists() is True
+
+
+def test_0105_leaves_other_items_untouched():
+    _item105("X-01", status="doing", progress=50, note="ملاحظة المطوّر", pr="#999")
+    _item105("N-155", status="done", progress=100, pr="#1462 #1483 #1490")
+    _sync105.forwards(_Apps105, None)
+    x01 = RoadmapItem.objects.get(code="X-01")
+    assert (x01.status, x01.progress, x01.note, x01.pr) == ("doing", 50, "ملاحظة المطوّر", "#999")
+    n155 = RoadmapItem.objects.get(code="N-155")
+    assert n155.pr == "#1462 #1483 #1490"
+
+
+def test_0105_forwards_noop_on_empty_db_and_idempotent_after():
+    _sync105.forwards(_Apps105, None)
+    assert RoadmapItem.objects.count() == 0
+    _item105("U-11")
+    _item105("N-181", status="doing", progress=80, pr="#1555 #1556 #1557 #1564")
+    _item105("R-5", status="done", progress=100, pr="#504")
+    _sync105.forwards(_Apps105, None)
+    assert _sync105.sync(RoadmapItem) == []
+    _sync105.forwards(_Apps105, None)
+    assert RoadmapItem.objects.count() == 5
+    assert RoadmapItem.objects.get(code="U-11").note.count("منجز ومنشور: المحو يجهّل") == 1
+
+
+def test_0105_spec_codes_and_dependency_on_0104():
+    assert [s["code"] for s in _sync105.NEW_ITEMS] == ["N-184", "N-185"]
+    assert [(s["code"], s["old"], s["new"]) for s in _sync105.PR_UPDATES] == [
+        ("N-181", "#1555 #1556 #1557 #1564", "#1555 #1556 #1557 #1564 #1563"),
+        ("R-5", "#504", "#504 #1489"),
+    ]
+    assert _sync105.Migration.dependencies == [("roadmap", "0104_sync_owner_closures_2026_11_30")]
