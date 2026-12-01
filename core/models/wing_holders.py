@@ -1,4 +1,4 @@
-"""من يحمل الجناحَ في يوم — منطقُ الحمل لـ`Wing` (إنابةٌ ثمّ تعيينٌ ثمّ الأصيلُ القديم).
+"""من يحمل الجناحَ في يوم — منطقُ الحمل لـ`Wing` (إنابةٌ ثمّ تعيين).
 
 مفصولٌ عن `academic.py` لسقف حجم الملفّ؛ و`Wing` يرثه فتبقى الدوالُّ على الجناح كما عُرفت
 (`current_supervisor` و`is_held_by`) ويُضاف إليها `holders` و`is_assigned` (W-20261119-001).
@@ -26,11 +26,10 @@ class WingHolders(NamedTuple):
 
 
 class WingHoldersMixin:
-    """دوالُّ الحمل — تقرأ `coverages` و`assignments` و`supervisor` من `Wing`."""
+    """دوالُّ الحمل — تقرأ `coverages` و`assignments` من `Wing`."""
 
     coverages: Any
     assignments: Any
-    supervisor: Any
     objects: Any
 
     def active_coverage(
@@ -53,11 +52,7 @@ class WingHoldersMixin:
         return max(live, key=lambda a: a.start_date, default=None)
 
     def holder_of(self, role: str, on_date: datetime.date | None = None) -> CustomUser | None:
-        """حاملُ هذا الدور في هذا اليوم: الإنابةُ فوق التعيين، ثمّ `Wing.supervisor` لما قبل التعيينات.
-
-        والرجوعُ إلى `supervisor` لدور المشرف وحدَه ولما قبل أوّل تعيينٍ مسجَّلٍ فقط: بعد
-        بدء السجلّ الزمنيّ يكون فراغُه فراغاً حقيقيّاً لا يُملأ بحقلٍ قديم.
-        """
+        """حاملُ هذا الدور في هذا اليوم: الإنابةُ فوق التعيين، وإلّا `None`."""
         day = on_date or timezone.localdate()
         cover = self.active_coverage(day, role)
         if cover:
@@ -67,18 +62,14 @@ class WingHoldersMixin:
         if assigned:
             holder = assigned.user
             return holder
-        if role != WING_SUPERVISOR:
-            return None
-        starts = [a.start_date for a in self.assignments.all() if a.role == role]
-        legacy: CustomUser | None = self.supervisor if not starts or day < min(starts) else None
-        return legacy
+        return None
 
     def current_supervisor(self, on_date: datetime.date | None = None) -> CustomUser | None:
-        """من يحمل الجناحَ في هذا اليوم — الإنابةُ ثمّ التعيينُ ثمّ الأصيلُ القديم.
+        """من يحمل الجناحَ في هذا اليوم — الإنابةُ ثمّ التعيين.
 
-        **كلُّ صلاحيّةٍ واستعلامٍ يمرّ على هذه**، لا على `supervisor`. فالأصيلُ
+        **كلُّ صلاحيّةٍ واستعلامٍ يمرّ على هذه**، لا على التعيين وحدَه. فالأصيلُ
         حقيقةُ سجلٍّ والحاملُ حقيقةُ يوم: مشرفٌ في إجازةٍ أسبوعاً يبقى أصيلَ
-        جناحه، ومن يقرأ ملفّات طلابه في ذلك الأسبوع غيرُه. ومن قرأ `supervisor`
+        جناحه، ومن يقرأ ملفّات طلابه في ذلك الأسبوع غيرُه. ومن قرأ التعيينَ
         مباشرةً منح الغائبَ ومنع الحاضر.
         """
         return self.holder_of(WING_SUPERVISOR, on_date)
@@ -93,12 +84,12 @@ class WingHoldersMixin:
 
     @classmethod
     def is_held_by(cls, user: Any, on_date: datetime.date | None = None) -> bool:
-        """أيحمل هذا المستخدمُ جناحاً نشطاً في هذا اليوم — معيَّناً أو بديلاً أو أصيلاً قديماً؟
+        """أيحمل هذا المستخدمُ جناحاً نشطاً في هذا اليوم — معيَّناً أو بديلاً؟
 
         البديلُ قد يكون ملاحظَ طلبةٍ أو عاملَ خدمات (قرارُ المدير، `SUBSTITUTE_ROLES`)،
         ودورُه لا يفتح الرصد. فالتكليفُ نفسُه هو الإذن — ما دام سارياً.
         وبالسؤال نفسِه الذي يسأله `current_supervisor`: المعيَّنُ والبديلُ الساريان
-        يحملان الجناح، والأصيلُ القديمُ يحمله ما لم يُغطَّ أو يبدأ سجلُّ التعيينات.
+        يحملان الجناح.
         """
         from .academic import WingCoverage
         from .wing_assignment import WingAssignment
@@ -108,18 +99,10 @@ class WingHoldersMixin:
         day = on_date or timezone.localdate()
         live = Q(start_date__lte=day) & (Q(end_date__isnull=True) | Q(end_date__gte=day))
         covering = WingCoverage.objects.filter(live, wing__is_active=True)
-        started = WingAssignment.objects.filter(role=WING_SUPERVISOR, start_date__lte=day)
         assigned = Q(id__in=WingAssignment.objects.filter(live, user=user).values("wing_id"))
         substitute = Q(id__in=covering.filter(substitute=user).values("wing_id"))
-        legacy = (
-            Q(supervisor=user)
-            & ~Q(id__in=covering.filter(role=WING_SUPERVISOR).values("wing_id"))
-            & ~Q(id__in=started.values("wing_id"))
-        )
-        # استعلامٌ واحدٌ لا ثلاثة: تُستدعى في بوّابات القدرات لكلّ طلب.
-        return bool(
-            cls.objects.filter(is_active=True).filter(assigned | substitute | legacy).exists()
-        )
+        # استعلامٌ واحدٌ لا استعلامان: تُستدعى في بوّابات القدرات لكلّ طلب.
+        return bool(cls.objects.filter(is_active=True).filter(assigned | substitute).exists())
 
     @classmethod
     def is_assigned(cls, user: Any, on_date: datetime.date | None = None) -> bool:

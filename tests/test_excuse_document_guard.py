@@ -10,7 +10,7 @@ import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 
-from core.models import AuditLog, Wing
+from core.models import AuditLog
 from operations.models import AbsenceExcuse
 from tests.conftest import MembershipFactory, RoleFactory, SchoolFactory, UserFactory
 from tests.test_absence_excuses import vice_admin  # noqa: F401
@@ -23,6 +23,7 @@ from tests.test_period_register import (  # noqa: F401 — التجهيزاتُ 
     teacher,
     year,
 )
+from tests.wing_helpers import held_wing
 
 pytestmark = pytest.mark.django_db
 
@@ -80,9 +81,7 @@ class TestWhoMayOpenIt:
         MembershipFactory(
             user=other, school=school, role=RoleFactory(school=school, name="admin_supervisor")
         )
-        Wing.objects.create(
-            school=school, code="w2", name="جناح 2", academic_year=year, supervisor=other
-        )
+        held_wing(school=school, code="w2", name="جناح 2", academic_year=year, supervisor=other)
 
         response = client_as(other).get(_url(excuse))
 
@@ -160,9 +159,7 @@ class TestRefusedAttemptsAreAudited:
         MembershipFactory(
             user=other, school=school, role=RoleFactory(school=school, name="admin_supervisor")
         )
-        Wing.objects.create(
-            school=school, code="w3", name="جناح 3", academic_year=year, supervisor=other
-        )
+        held_wing(school=school, code="w3", name="جناح 3", academic_year=year, supervisor=other)
 
         assert client_as(other).get(_url(excuse)).status_code == 404
 

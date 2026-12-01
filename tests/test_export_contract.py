@@ -12,7 +12,6 @@ from django.urls import reverse
 from openpyxl import load_workbook
 
 from core.exports import contract, registry
-from core.models.academic import Wing
 from student_affairs.export_builders import STUDENT_LIST_TABLE
 from student_affairs.list_selectors import rows_for
 from tests.conftest import (
@@ -22,6 +21,7 @@ from tests.conftest import (
     StudentEnrollmentFactory,
     UserFactory,
 )
+from tests.wing_helpers import held_wing
 
 pytestmark = [pytest.mark.django_db, pytest.mark.pin_clock]
 
@@ -47,10 +47,10 @@ def world(school, seeded_calendar):
     year = seeded_calendar
     mine = _staff(school, "admin_supervisor", "مشرفُ الجناح الأوّل", "29000000011")
     other = _staff(school, "admin_supervisor", "مشرفُ الجناح الثاني", "29000000012")
-    wing1 = Wing.objects.create(
+    wing1 = held_wing(
         school=school, code="w1", name="جناح 1", academic_year=year, supervisor=mine, order=1
     )
-    wing2 = Wing.objects.create(
+    wing2 = held_wing(
         school=school, code="w2", name="جناح 2", academic_year=year, supervisor=other, order=2
     )
     klass1 = ClassGroupFactory(

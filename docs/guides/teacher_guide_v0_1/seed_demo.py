@@ -25,7 +25,7 @@ from assessments.models import (
 
 # noqa: E402
 from core.academic_calendar import academic_year_for_school  # noqa: E402
-from core.models import TimeBand, Wing  # noqa: E402
+from core.models import TimeBand, Wing, WingAssignment  # noqa: E402
 from operations.models import ScheduleSlot, Session, Subject, TimeSlotConfig  # noqa: E402
 from tests.conftest import (  # noqa: E402
     ClassGroupFactory,
@@ -101,8 +101,9 @@ for number, start, end in BELLS:
         is_break=False,
     )
 
-wing = Wing.objects.create(
-    school=school, code="w1", name="جناح 1", academic_year=year, supervisor=holder
+wing = Wing.objects.create(school=school, code="w1", name="جناح 1", academic_year=year)
+WingAssignment.objects.create(
+    wing=wing, role="wing_supervisor", user=holder, start_date=TODAY - dt.timedelta(days=34)
 )
 klass = ClassGroupFactory(
     school=school, grade="G7", section="1", level_type="prep", academic_year=year, wing=wing

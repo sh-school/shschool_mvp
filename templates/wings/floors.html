@@ -70,7 +70,7 @@
             {% if card.holder %}{{ card.holder.full_name }}{% else %}بلا مشرفٍ بعد{% endif %}
           </span>
           {% if card.coverage %}
-            <span class="badge badge--info" title="الأصيل: {{ card.wing.supervisor.full_name|default:'—' }}{% if card.coverage.end_date %} · حتّى {{ card.coverage.end_date }}{% endif %}">بديل</span>
+            <span class="badge badge--info" title="الأصيل: {{ card.principal.full_name|default:'—' }}{% if card.coverage.end_date %} · حتّى {{ card.coverage.end_date }}{% endif %}">بديل</span>
           {% endif %}
           {% if card.is_split %}
             <span class="badge badge--warning" title="ممرٌّ بجرسين — الحصّةُ فيه تُقال بالساعة لا بالرقم">جرسان</span>

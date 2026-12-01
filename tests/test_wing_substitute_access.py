@@ -19,6 +19,7 @@ from core.capabilities import has_capability
 from core.models import Wing, WingCoverage
 from core.navigation import can_open
 from tests.conftest import MembershipFactory, RoleFactory, UserFactory
+from tests.wing_helpers import held_wing
 
 pytestmark = pytest.mark.django_db
 
@@ -40,7 +41,7 @@ def _staff(school, name, role, national_id):
 @pytest.fixture
 def wing(school):
     owner = _staff(school, "المشرف الأصيل", "admin_supervisor", "29400000001")
-    return Wing.objects.create(
+    return held_wing(
         school=school,
         code="w4",
         name="جناح 4",
@@ -109,7 +110,7 @@ def test_past_days_belong_to_todays_holder_not_to_the_date_in_the_link(
     url = reverse("wings:record_index") + f"?date={covered_day:%Y-%m-%d}"
 
     assert "جناح 4" not in client_as(substitute).get(url).content.decode()
-    assert "جناح 4" in client_as(wing.supervisor).get(url).content.decode()
+    assert "جناح 4" in client_as(wing.current_supervisor()).get(url).content.decode()
 
 
 def test_the_substitute_opens_no_other_wing_screen(client_as, school, wing, principal):
@@ -131,10 +132,13 @@ def test_an_uncovered_observer_is_still_refused(client_as, school, wing):
 
 
 def test_the_owner_does_not_hold_a_covered_wing(school, wing, principal):
+    owner = wing.current_supervisor()
     substitute = _staff(school, "البديل", "student_observer", "29400000007")
     _cover(wing, substitute, principal, timezone.localdate())
 
-    assert not Wing.is_held_by(wing.supervisor)
+    covered = Wing.objects.get(pk=wing.pk)
+    assert covered.current_supervisor() == substitute
+    assert owner not in covered.holders()
     assert Wing.is_held_by(substitute)
 
 

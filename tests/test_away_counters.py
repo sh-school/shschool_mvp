@@ -8,7 +8,6 @@ import dataclasses
 import pytest
 
 from core.domain.attendance import IN_CUSTODY, is_out_with_leave
-from core.models import Wing
 from operations.away_counters import (
     AwayCounters,
     away_counters,
@@ -26,6 +25,7 @@ from tests.conftest import (
     StudentEnrollmentFactory,
     UserFactory,
 )
+from tests.wing_helpers import held_wing
 
 pytestmark = pytest.mark.django_db
 
@@ -135,7 +135,7 @@ def test_a_supervisor_counts_only_their_wing_and_the_principal_counts_all(
     school, year, kid, session, holder, principal_user
 ):
     other_holder = UserFactory(full_name="مشرف آخر", national_id="29000001030")
-    other_wing = Wing.objects.create(
+    other_wing = held_wing(
         school=school, code="w2", name="جناح 2", academic_year=year, supervisor=other_holder
     )
     other_klass = ClassGroupFactory(

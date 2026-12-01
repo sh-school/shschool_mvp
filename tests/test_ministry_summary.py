@@ -12,11 +12,12 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core import capability_grants as grants
-from core.models import AuditLog, Wing
+from core.models import AuditLog
 from operations.models import Session, StudentAttendance
 from tests.attendance_fixtures import *  # noqa: F401,F403
 from tests.attendance_fixtures import ENROLLED, SUNDAY, _staff, at
 from tests.conftest import ClassGroupFactory, StudentEnrollmentFactory, UserFactory
+from tests.wing_helpers import held_wing
 from wings.ministry_selectors import ministry_summary
 
 pytestmark = pytest.mark.django_db
@@ -122,7 +123,7 @@ def test_the_wing_supervisor_sees_only_his_wing_and_the_wide_holder_sees_all(
     school, year, band, klass, class_day, holder, client_as
 ):
     other_holder = _staff(school, "admin_supervisor", "حاملُ الثاني", "29000003010")
-    other_wing = Wing.objects.create(
+    other_wing = held_wing(
         school=school, code="w2", name="جناح 2", academic_year=year, supervisor=other_holder
     )
     other_class = ClassGroupFactory(
@@ -186,9 +187,7 @@ def test_the_absence_register_page_links_to_the_summary_and_lists_every_wing_for
 ):
     """رابطُ الملخّص في «رصد الغياب» (أمرُ المالك 2026-10-06: لا داعي له في الرئيسيّة) والأجنحةُ كلُّها لحاصر الغياب العامّ."""
     other_holder = _staff(school, "admin_supervisor", "حاملُ الثاني", "29000003020")
-    Wing.objects.create(
-        school=school, code="w2", name="جناح 2", academic_year=year, supervisor=other_holder
-    )
+    held_wing(school=school, code="w2", name="جناح 2", academic_year=year, supervisor=other_holder)
     principal = _staff(school, "principal", "المدير", "29000003021")
     wide = _staff(school, "admin_supervisor", "حاصرُ الغياب", "29000003022")
     grants.grant(user=wide, capability="wings.school_wide", by=principal, reason=REASON)
@@ -295,7 +294,7 @@ def test_the_wing_filter_keeps_only_that_wings_classes_and_names(
     from wings.ministry_selectors import narrow, wing_choices
 
     other_holder = _staff(school, "admin_supervisor", "حاملُ الثاني", "29000003020")
-    other_wing = Wing.objects.create(
+    other_wing = held_wing(
         school=school, code="w2", name="جناح 2", academic_year=year, supervisor=other_holder
     )
     other_class = ClassGroupFactory(

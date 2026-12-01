@@ -1076,6 +1076,9 @@ is_staff/is_developer/is_leadership) فتُظهر لكلٍّ ما يملكه ه�
   {% if request.user|can_open:"wings:ministry_report" %}
   <a href="{% url 'wings:ministry_report' %}">{% icon "status_warning" %} إحصائية الغياب</a>
   {% endif %}
+  {% if request.user|can_open:"wings:coverage" %}
+  <a href="{% url 'wings:coverage' %}">{% icon "wing_coverage" %} تغطية الأجنحة والإنابة</a>
+  {% endif %}
   {% if request.user|can_open:"daily_report" %}
   <a href="{% url 'daily_report' %}">{% icon "call_parent" %} التواصل مع أولياء الأمور</a>
   {% endif %}

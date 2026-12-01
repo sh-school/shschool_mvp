@@ -18,7 +18,6 @@ from behavior.export_tables import (
     STATISTICS_TABLE,
 )
 from core.exports import contract, registry
-from core.models import Wing
 from operations.models import Session, StudentAttendance
 from student_affairs.followup_tables import (
     ABSENCE_TABLE,
@@ -36,6 +35,7 @@ from tests.conftest import (
     StudentEnrollmentFactory,
     UserFactory,
 )
+from tests.wing_helpers import held_wing
 
 pytestmark = [pytest.mark.django_db, pytest.mark.pin_clock]
 
@@ -90,7 +90,7 @@ def world(school, seeded_calendar, principal_user):
             level_type="prep",
             academic_year=seeded_calendar,
         )
-        klass.wing = Wing.objects.create(
+        klass.wing = held_wing(
             school=school,
             code=f"w{order}",
             name=f"جناح {order}",

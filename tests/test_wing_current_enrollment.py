@@ -11,7 +11,7 @@ import datetime as dt
 import pytest
 from django.urls import reverse
 
-from core.models import StudentEnrollment, Wing
+from core.models import StudentEnrollment
 from operations.models import AbsenceExcuse, GuardianContact
 from student_info.services import current_class_group
 from tests.conftest import (
@@ -31,6 +31,7 @@ from tests.test_period_register import (  # noqa: F401
     teacher,
     year,
 )
+from tests.wing_helpers import held_wing
 from wings.services import supervisor_watchlist
 
 pytestmark = pytest.mark.django_db
@@ -45,9 +46,7 @@ def moved(school, seeded_calendar, year, klass, supervisor):
     MembershipFactory(
         user=other, school=school, role=RoleFactory(school=school, name="admin_supervisor")
     )
-    wing2 = Wing.objects.create(
-        school=school, code="w2", name="جناح 2", academic_year=year, supervisor=other
-    )
+    wing2 = held_wing(school=school, code="w2", name="جناح 2", academic_year=year, supervisor=other)
     klass2 = ClassGroupFactory(
         school=school, grade="G7", section="2", level_type="prep", academic_year=year, wing=wing2
     )

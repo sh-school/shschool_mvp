@@ -11,7 +11,6 @@ import datetime as dt
 import pytest
 from django.urls import reverse
 
-from core.models import Wing
 from operations.absence_file import absence_days
 from operations.excuses import grant_excuse
 from operations.guardian_contact import log_contact
@@ -38,6 +37,7 @@ from tests.test_period_register import (  # noqa: F401
     teacher,
     year,
 )
+from tests.wing_helpers import held_wing
 
 pytestmark = pytest.mark.django_db
 
@@ -112,9 +112,7 @@ def stranger_wing(school, year):
     MembershipFactory(
         user=other, school=school, role=RoleFactory(school=school, name="admin_supervisor")
     )
-    wing = Wing.objects.create(
-        school=school, code="w2", name="جناح 2", academic_year=year, supervisor=other
-    )
+    wing = held_wing(school=school, code="w2", name="جناح 2", academic_year=year, supervisor=other)
     klass2 = ClassGroupFactory(
         school=school, grade="G8", section="2", level_type="prep", academic_year=year, wing=wing
     )

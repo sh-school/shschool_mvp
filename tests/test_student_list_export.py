@@ -25,6 +25,7 @@ from tests.conftest import (
     StudentEnrollmentFactory,
     UserFactory,
 )
+from tests.wing_helpers import held_wing
 
 pytestmark = pytest.mark.django_db
 
@@ -266,15 +267,13 @@ class TestThePdfEqualsThePage:
 
     @pytest.fixture
     def wings(self, school, seeded_calendar):
-        from core.models.academic import Wing
-
         mine = UserFactory(full_name="مشرف الأول", national_id="29000000011")
         other = UserFactory(full_name="مشرف الثاني", national_id="29000000012")
         for u in (mine, other):
             MembershipFactory(
                 user=u, school=school, role=RoleFactory(school=school, name="admin_supervisor")
             )
-        w1 = Wing.objects.create(
+        w1 = held_wing(
             school=school,
             code="w1",
             name="ج1",
@@ -282,7 +281,7 @@ class TestThePdfEqualsThePage:
             supervisor=mine,
             order=1,
         )
-        w2 = Wing.objects.create(
+        w2 = held_wing(
             school=school,
             code="w2",
             name="ج2",
