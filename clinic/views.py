@@ -6,12 +6,12 @@ from django.core.exceptions import PermissionDenied
 from django.http import JsonResponse
 
 logger = logging.getLogger(__name__)
-from django.http import HttpResponse
+from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
-from clinic.export import VISITS_PDF_KIND, VISITS_TABLE
+from clinic.export import VISITS_PDF_KIND, VISITS_TABLE, resolve_month
 from clinic.health_access import (
     OPEN_REASONS,
     audit_care_flag,
@@ -283,15 +283,44 @@ def visits_export_pdf(request):
     return respond_export(request, VISITS_PDF_KIND, params=request.GET.copy())
 
 
+def _month_params(period: str) -> dict[str, str]:
+    """`YYYY-MM` من حقل الشهر إلى `year`/`month` بلغة التصدير؛ الفاسدُ يُترك لـ`resolve_month` فيعود إلى الشهر الماضي."""
+    parts = period.split("-")
+    if len(parts) != 2:
+        return {}
+    return {"year": parts[0], "month": parts[1]}
+
+
 @login_required
 @capability_required("clinic.access")
 def health_statistics(request):
-    """إحصائيات صحية للمدرسة"""
+    """إحصائيات صحية للمدرسة، وأزرارُ التقرير الشهريّ (CLN-09) لحامل `clinic.export` وحده."""
     school = request.user.get_school()
 
     # ✅ v5.4: ClinicService.get_health_statistics — 4 استعلامات في service layer
     context = ClinicService.get_health_statistics(school)
+    # الشهرُ يُحسب بمنطق الباني نفسه (الافتراضيّ الشهرُ الماضي) لا بنسخةٍ ثانية هنا.
+    year, month = resolve_month(_month_params(request.GET.get("period", "")))
+    context.update(
+        {
+            "period_value": f"{year:04d}-{month:02d}",
+            "export_query": f"year={year}&month={month}",
+            "can_export": has_capability(request.user, "clinic.export"),
+        }
+    )
     return render(request, "clinic/statistics.html", context)
+
+
+@login_required
+def monthly_export_xlsx(request: HttpRequest) -> HttpResponse:
+    """التقريرُ الشهريّ Excel: يستدعي الباني المسجَّل `clinic.monthly_xlsx` بقدرته — لا منطقَ تصدير هنا."""
+    return respond_export(request, "clinic.monthly_xlsx", params=request.GET.copy())
+
+
+@login_required
+def monthly_export_pdf(request: HttpRequest) -> HttpResponse:
+    """التقريرُ الشهريّ PDF: يستدعي الباني المسجَّل `clinic.monthly_pdf` بقدرته — لا منطقَ تصدير هنا."""
+    return respond_export(request, "clinic.monthly_pdf", params=request.GET.copy())
 
 
 @login_required

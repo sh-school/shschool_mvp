@@ -58,6 +58,8 @@ NON_HEALTH_VIEWS = {
     "supply_delete": "حذفٌ بـPOST لصنف مخزونٍ لا بيانَ شخصيّاً فيه",
     "visits_export_xlsx": "تصديرُ المعروض في visits_list؛ يُدقَّق بسطر export عبر respond_export بمعرّفاتٍ فقط",
     "visits_export_pdf": "كسابقه PDF",
+    "monthly_export_xlsx": "التقريرُ الشهريّ Excel (CLN-09) عددٌ مجمَّعٌ بلا أسماء؛ يُدقَّق بسطر export عبر respond_export",
+    "monthly_export_pdf": "كسابقه PDF (CLN-14)",
     "exit_card_excuse": "كتابةٌ بـPOST لوسمٍ بمدّة؛ السببُ لواضعه وحدَه ولا يدخل سجلَّ التدقيق (W-20261119-003)",
     "exit_card_moment": "كتابةٌ بـPOST للحظتَي وصولِ العيادة ومغادرتِها بلا سببٍ ولا بيانٍ صحّيّ (W-20261119-003)",
     "referral_receipt": "إيصالٌ يُدقَّق بسطر export عند كلّ فتحٍ بمعرّفاتٍ فقط",

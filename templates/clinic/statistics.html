@@ -12,7 +12,19 @@
 
   {% page_header "إحصائيات العيادة المدرسية" subtitle="ملخّص بيانات العيادة والسجلات الصحية" icon="clinic" %}
     <a href="{% url 'clinic:dashboard' %}" class="btn-secondary btn-sm">← رجوع</a>
+    {% if can_export %}
+      {% export_group kind="sheet" %}
+        {% export_button "xlsx" "clinic:monthly_export_xlsx" primary=True title="التقرير الشهري (Excel)" %}?{{ export_query }}{% endexport_button %}
+        {% export_button "pdf" "clinic:monthly_export_pdf" title="التقرير الشهري (PDF)" %}?{{ export_query }}{% endexport_button %}
+      {% endexport_group %}
+    {% endif %}
   {% endpage_header %}
+
+  {% if can_export %}
+    {% filter_bar "شهر التقرير الشهريّ للتصدير" %}
+      {% field "period" "الشهر" type="month" value=period_value data_autosubmit=True %}
+    {% endfilter_bar %}
+  {% endif %}
 
   {% kpi_strip label="أرقام العيادة" %}
     {% kpi "إجمالي الزيارات" visits_count tone="red" %}
