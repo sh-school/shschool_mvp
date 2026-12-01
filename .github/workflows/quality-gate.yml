@@ -152,6 +152,8 @@ jobs:
           # حسابُ BASE...HEAD يلزمه التاريخُ (على الطلب وحدَه؛ ما سواه لا يحسب فروقاً)
           fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
 
+      - uses: ./.github/actions/apt-resilient
+
       # طلبٌ وثائقيٌّ (.md تحت docs/ وAAdocs/ حصراً): لا تُتخطّى المجموعةُ بل يُشغَّل «قرّاءُ الوثائق» وحدَهم
       # (scripts/ci_docs_only.py) — فمن الاختبارات ما يقرأ وثيقةً ويفشل بتعديلها. والمرشّحُ داخلَ المهمّة لا
       # `paths-ignore` (الأخير يحجب السياقَ فيتعلّق الطلب). وعلى push وطابور الدمج تشغيلٌ كاملٌ دائماً، وأيُّ
@@ -182,14 +184,18 @@ jobs:
         timeout-minutes: 10  # W-20261106-008: apt-get install قد يعلق ساعات بلا مهلة
         run: |
           sudo rm -f /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/*azure*  # مستودعاتٌ لا نستعملها تُسقط apt-get update حين يسقط توقيعها
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends \
-            libcairo2-dev \
-            libpango1.0-dev \
-            libgdk-pixbuf2.0-dev \
-            libffi-dev \
-            shared-mime-info \
-            pkg-config
+          for attempt in 1 2; do
+            sudo apt-get update -qq && timeout 240 sudo apt-get install -y --no-install-recommends \
+              libcairo2-dev \
+              libpango1.0-dev \
+              libgdk-pixbuf2.0-dev \
+              libffi-dev \
+              shared-mime-info \
+              pkg-config && break
+            [ "$attempt" = 2 ] && exit 1
+            { sudo pkill -x apt-get; sudo pkill -x dpkg; sudo dpkg --configure -a; } || echo "::notice::تنظيف apt اليتيم لم يجد ما يُنهى"  # يتيمُ apt يمسك قفل dpkg فتصطدم به المحاولةُ الثانية (#1239)
+            echo "::warning::apt بطيء أو فشل — إعادة المحاولة"
+          done
 
       # uv بدل pip لـrequirements.txt (W-20261106-018): النسخُ مثبّتةٌ فيه فلا تتغيّر المجموعة، وuv أسرعُ في التنزيل والحلّ.
       # uv نفسُه مثبَّتٌ بإصدارٍ (لا `latest`)، و`--system` يكتب في بايثون setup-python نفسِها.
@@ -404,12 +410,18 @@ jobs:
           python-version: "3.12"
           cache: pip
 
+      - uses: ./.github/actions/apt-resilient
+
       - name: تثبيت مكتبات النظام (Cairo)
         timeout-minutes: 10  # W-20261106-008: apt-get install قد يعلق ساعات بلا مهلة
         run: |
           sudo rm -f /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/*azure*  # مستودعاتٌ لا نستعملها تُسقط apt-get update حين يسقط توقيعها
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libcairo2-dev pkg-config
+          for attempt in 1 2; do
+            sudo apt-get update -qq && timeout 240 sudo apt-get install -y --no-install-recommends libcairo2-dev pkg-config && break
+            [ "$attempt" = 2 ] && exit 1
+            { sudo pkill -x apt-get; sudo pkill -x dpkg; sudo dpkg --configure -a; } || echo "::notice::تنظيف apt اليتيم لم يجد ما يُنهى"  # يتيمُ apt يمسك قفل dpkg فتصطدم به المحاولةُ الثانية (#1239)
+            echo "::notice::apt بطيء أو فشل — إعادة المحاولة"  # notice لا warning: وظيفةُ mypy يحرسها test_ci_gates_are_honest من أيّ تحذير
+          done
 
       - name: تثبيت mypy + stubs
         # الإصداراتُ من requirements-mypy.txt وحدَه (OWN-30) — الملفُّ نفسُه الذي يستدعيه requirements-dev.txt،
@@ -478,6 +490,8 @@ jobs:
           python-version: "3.12"
           cache: pip
 
+      - uses: ./.github/actions/apt-resilient
+
       - name: تثبيت مكتبات النظام (Cairo)
         timeout-minutes: 10  # W-20261106-008: apt-get install قد يعلق ساعات بلا مهلة
         # بلا هذه: pip يبني pycairo من المصدر (لا عجلةَ منشورةً له على PyPI)
@@ -486,8 +500,12 @@ jobs:
         # (1.29.0 → 1.29.1، PR #364).
         run: |
           sudo rm -f /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/*azure*  # مستودعاتٌ لا نستعملها تُسقط apt-get update حين يسقط توقيعها
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libcairo2-dev pkg-config
+          for attempt in 1 2; do
+            sudo apt-get update -qq && timeout 240 sudo apt-get install -y --no-install-recommends libcairo2-dev pkg-config && break
+            [ "$attempt" = 2 ] && exit 1
+            { sudo pkill -x apt-get; sudo pkill -x dpkg; sudo dpkg --configure -a; } || echo "::notice::تنظيف apt اليتيم لم يجد ما يُنهى"  # يتيمُ apt يمسك قفل dpkg فتصطدم به المحاولةُ الثانية (#1239)
+            echo "::warning::apt بطيء أو فشل — إعادة المحاولة"
+          done
 
       - name: تحديد الأساس للمقارنة
         run: |
@@ -545,6 +563,9 @@ jobs:
           key: migrated-db-pg16-${{ hashFiles('**/migrations/*.py', 'requirements.txt') }}
           lookup-only: true
 
+      - uses: ./.github/actions/apt-resilient
+        if: steps.exists.outputs.cache-hit != 'true'
+
       - uses: ./.github/actions/native-postgres
         timeout-minutes: 5
         if: steps.exists.outputs.cache-hit != 'true'
@@ -560,14 +581,18 @@ jobs:
         timeout-minutes: 10  # W-20261106-008: apt-get install قد يعلق ساعات بلا مهلة
         run: |
           sudo rm -f /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/*azure*  # مستودعاتٌ لا نستعملها تُسقط apt-get update حين يسقط توقيعها
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends \
-            libcairo2-dev \
-            libpango1.0-dev \
-            libgdk-pixbuf2.0-dev \
-            libffi-dev \
-            shared-mime-info \
-            pkg-config
+          for attempt in 1 2; do
+            sudo apt-get update -qq && timeout 240 sudo apt-get install -y --no-install-recommends \
+              libcairo2-dev \
+              libpango1.0-dev \
+              libgdk-pixbuf2.0-dev \
+              libffi-dev \
+              shared-mime-info \
+              pkg-config && break
+            [ "$attempt" = 2 ] && exit 1
+            { sudo pkill -x apt-get; sudo pkill -x dpkg; sudo dpkg --configure -a; } || echo "::notice::تنظيف apt اليتيم لم يجد ما يُنهى"  # يتيمُ apt يمسك قفل dpkg فتصطدم به المحاولةُ الثانية (#1239)
+            echo "::warning::apt بطيء أو فشل — إعادة المحاولة"
+          done
 
       - name: تثبيت المتطلبات
         if: steps.exists.outputs.cache-hit != 'true'
@@ -1027,14 +1052,18 @@ jobs:
         timeout-minutes: 10  # W-20261106-008
         run: |
           sudo rm -f /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/*azure*
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends \
-            libcairo2-dev \
-            libpango1.0-dev \
-            libgdk-pixbuf2.0-dev \
-            libffi-dev \
-            shared-mime-info \
-            pkg-config
+          for attempt in 1 2; do
+            sudo apt-get update -qq && timeout 240 sudo apt-get install -y --no-install-recommends \
+              libcairo2-dev \
+              libpango1.0-dev \
+              libgdk-pixbuf2.0-dev \
+              libffi-dev \
+              shared-mime-info \
+              pkg-config && break
+            [ "$attempt" = 2 ] && exit 1
+            { sudo pkill -x apt-get; sudo pkill -x dpkg; sudo dpkg --configure -a; } || echo "::notice::تنظيف apt اليتيم لم يجد ما يُنهى"  # يتيمُ apt يمسك قفل dpkg فتصطدم به المحاولةُ الثانية (#1239)
+            echo "::warning::apt بطيء أو فشل — إعادة المحاولة"
+          done
 
       - name: تثبيت متصفّحَي Chromium وWebKit (مع مكتبات النظام)
         if: steps.exists.outputs.cache-hit != 'true'
@@ -1152,12 +1181,18 @@ jobs:
           python-version: "3.12"
           cache: pip
 
+      - uses: ./.github/actions/apt-resilient
+
       - name: تثبيت مكتبات النظام (Cairo)
         timeout-minutes: 10  # W-20261106-008: apt-get install قد يعلق ساعات بلا مهلة
         run: |
           sudo rm -f /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/*azure*
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libcairo2-dev pkg-config
+          for attempt in 1 2; do
+            sudo apt-get update -qq && timeout 240 sudo apt-get install -y --no-install-recommends libcairo2-dev pkg-config && break
+            [ "$attempt" = 2 ] && exit 1
+            { sudo pkill -x apt-get; sudo pkill -x dpkg; sudo dpkg --configure -a; } || echo "::notice::تنظيف apt اليتيم لم يجد ما يُنهى"  # يتيمُ apt يمسك قفل dpkg فتصطدم به المحاولةُ الثانية (#1239)
+            echo "::warning::apt بطيء أو فشل — إعادة المحاولة"
+          done
 
       - name: تثبيت المتطلبات
         run: |
