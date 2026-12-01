@@ -14,6 +14,7 @@ from django.urls import reverse
 from clinic import supplies
 from clinic.models import ClinicSupplyItem
 from notifications.models import InAppNotification
+from tests.conftest import MembershipFactory, RoleFactory, UserFactory
 
 TODAY = dt.date(2026, 10, 25)
 
@@ -22,6 +23,14 @@ def _client(user):
     c = Client()
     c.force_login(user)
     return c
+
+
+def _staff(school, role_name, national_id, phone, name):
+    """مستخدمٌ بدورٍ واحد؛ الهويّةُ والجوّالُ اصطناعيّان (حارس البيانات الشخصيّة)."""
+    role = RoleFactory(school=school, name=role_name)
+    user = UserFactory(full_name=name, national_id=national_id, phone=phone)
+    MembershipFactory(user=user, school=school, role=role)
+    return user
 
 
 def _item(school, name, days, qty=5):
@@ -65,7 +74,7 @@ def test_list_is_ordered_by_nearest_expiry(school):
 def test_expiry_never_deducts_or_deletes(school, nurse_user):
     item = _item(school, "ضمادات", -10, qty=7)
     supplies.annotated_items(school, TODAY)
-    supplies.alert_nurses(school, TODAY)
+    supplies.alert_staff(school, TODAY)
     item.refresh_from_db()
     assert item.quantity == 7
     assert ClinicSupplyItem.objects.filter(pk=item.pk).exists()
@@ -75,22 +84,61 @@ def test_expiry_never_deducts_or_deletes(school, nurse_user):
 def test_alert_goes_to_nurse_once_per_item_and_state(school, nurse_user, teacher_user):
     _item(school, "مطهّر", 20)
     _item(school, "سليم", 200)
-    first = supplies.alert_nurses(school, TODAY)
-    again = supplies.alert_nurses(school, TODAY)
+    first = supplies.alert_staff(school, TODAY)
+    again = supplies.alert_staff(school, TODAY)
     assert (first, again) == (1, 0)
     rows = InAppNotification.objects.filter(user=nurse_user)
     assert rows.count() == 1
     assert "مطهّر" in rows.first().title
     assert not InAppNotification.objects.filter(user=teacher_user).exists()
     # دخولُ الصنف فئةً أشدّ ينبّه من جديد
-    assert supplies.alert_nurses(school, TODAY + dt.timedelta(days=5)) == 0  # الفئةُ نفسها (30)
-    assert supplies.alert_nurses(school, TODAY + dt.timedelta(days=30)) == 1  # صار منتهياً
+    assert supplies.alert_staff(school, TODAY + dt.timedelta(days=5)) == 0  # الفئةُ نفسها (30)
+    assert supplies.alert_staff(school, TODAY + dt.timedelta(days=30)) == 1  # صار منتهياً
+
+
+@pytest.mark.django_db
+def test_alert_reaches_nurse_principal_and_vice_admin_only(
+    school, nurse_user, principal_user, teacher_user, student_affairs_coordinator_user
+):
+    vice = _staff(school, "vice_admin", "29000000001", "+97455000001", "النائب الإداري")
+    _item(school, "شاش", 20)
+    assert supplies.alert_staff(school, TODAY) == 3
+    recipients = set(
+        InAppNotification.objects.filter(event_type="clinic").values_list("user_id", flat=True)
+    )
+    assert recipients == {nurse_user.pk, principal_user.pk, vice.pk}
+    for user in (nurse_user, principal_user, vice):
+        rows = InAppNotification.objects.filter(user=user)
+        assert rows.count() == 1  # مرّةٌ واحدةٌ لكلّ مستلم
+        assert "شاش" in rows.first().title
+    # المعلّمُ ومنسّقُ شؤون الطلبة لا يصلهم التنبيه (ولا يحملان clinic.write)
+    assert not InAppNotification.objects.filter(
+        user__in=[teacher_user, student_affairs_coordinator_user]
+    ).exists()
+
+
+@pytest.mark.django_db
+def test_rerun_same_day_sends_nothing_new_to_any_recipient(school, nurse_user, principal_user):
+    _staff(school, "vice_admin", "29000000002", "+97455000002", "النائب الإداري")
+    _item(school, "قطن", 10)
+    assert supplies.alert_staff(school, TODAY) == 3
+    assert supplies.alert_staff(school, TODAY) == 0
+    assert InAppNotification.objects.filter(event_type="clinic").count() == 3
+
+
+@pytest.mark.django_db
+def test_user_holding_two_roles_is_notified_once(school):
+    both = _staff(school, "nurse", "29000000003", "+97455000003", "ممرّضة ومشرفة")
+    MembershipFactory(user=both, school=school, role=RoleFactory(school=school, name="principal"))
+    _item(school, "ضمادات", 10)
+    assert supplies.alert_staff(school, TODAY) == 1
+    assert InAppNotification.objects.filter(user=both).count() == 1
 
 
 @pytest.mark.django_db
 def test_empty_stock_is_not_alerted(school, nurse_user):
     _item(school, "فارغ", -2, qty=0)
-    assert supplies.alert_nurses(school, TODAY) == 0
+    assert supplies.alert_staff(school, TODAY) == 0
 
 
 # الشاشةُ تقرأ «اليوم» من الساعة؛ فتُثبَّت على TODAY كي لا تتقادم حالةُ الصنف (45 يوماً ← «60») بمرور الأيام.
