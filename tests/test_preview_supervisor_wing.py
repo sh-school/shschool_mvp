@@ -9,10 +9,11 @@ from django.core.management import CommandError
 from django.utils import timezone
 
 from core import preview_accounts as pa
-from core.models import AuditLog, CustomUser, Wing, WingCoverage
+from core.models import AuditLog, CustomUser, WingCoverage
 from tests.attendance_fixtures import *  # noqa: F401,F403
 from tests.attendance_fixtures import _staff
 from tests.test_preview_accounts import PREVIEW, _sync, password, preview_env  # noqa: F401
+from tests.wing_helpers import held_wing
 from wings.services import wings_of
 
 pytestmark = pytest.mark.django_db
@@ -23,7 +24,7 @@ def _supervisor():
 
 
 def _wing(school, year, code, order, supervisor=None):
-    return Wing.objects.create(
+    return held_wing(
         school=school,
         code=code,
         name=f"جناح {code}",
@@ -48,7 +49,7 @@ def test_sync_covers_one_wing_without_touching_its_holder(school, year, preview_
     # الأصلاءُ كما هم
     first.refresh_from_db()
     second.refresh_from_db()
-    assert (first.supervisor_id, second.supervisor_id) == (real.id, other.id)
+    assert (first.assignments.get().user, second.assignments.get().user) == (real, other)
     # ويحمل الجناحَ فعلاً اليوم: يراه في wings_of ويُعدّ حاملَه
     assert [w.code for w in wings_of(user, school, year)] == ["w1"]
     assert first.current_supervisor() == user

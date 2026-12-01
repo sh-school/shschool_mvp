@@ -100,7 +100,7 @@ class TestIssue:
         assert response.status_code == 200 and response.content[:4] == b"%PDF"
 
     def test_other_wing_holder_is_denied(self, school, klass, kids, supervisor, stranger_wing):  # noqa: F811
-        other = stranger_wing.enrollments.first().class_group.wing.supervisor
+        other = stranger_wing.enrollments.first().class_group.wing.current_supervisor()
         with pytest.raises(service.PermitDeniedError):
             _issue(other, school, kids[0])
 
@@ -205,7 +205,7 @@ class TestScreens:
         supervisor,
         stranger_wing,  # noqa: F811
     ):
-        other = stranger_wing.enrollments.first().class_group.wing.supervisor
+        other = stranger_wing.enrollments.first().class_group.wing.current_supervisor()
         assert (
             client_as(other).get(reverse("wings:exit_permit_new", args=[kids[0].id])).status_code
             == 404

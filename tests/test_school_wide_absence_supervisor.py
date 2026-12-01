@@ -15,12 +15,12 @@ import pytest
 
 from core import capability_grants as grants
 from core.capabilities import has_capability
-from core.models import Wing
 from operations.attendance_entries import submit_entry
 from operations.models import Session
 from tests.attendance_fixtures import *  # noqa: F401,F403
 from tests.attendance_fixtures import ENROLLED, SUNDAY, _staff, at
 from tests.conftest import ClassGroupFactory, StudentEnrollmentFactory, UserFactory
+from tests.wing_helpers import held_wing
 from wings.scope import student_scope
 from wings.services import holds_school_wide, wings_of
 
@@ -51,7 +51,7 @@ def plain_supervisor(school):
 @pytest.fixture
 def second_wing(school, year, band, general):
     other_holder = _staff(school, "admin_supervisor", "حاملُ الجناح الثاني", "29000002004")
-    wing = Wing.objects.create(
+    wing = held_wing(
         school=school, code="w2", name="جناح 2", academic_year=year, supervisor=other_holder
     )
     klass = ClassGroupFactory(

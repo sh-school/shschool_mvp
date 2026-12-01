@@ -6,9 +6,11 @@
 
 from __future__ import annotations
 
+import datetime as dt
 from dataclasses import dataclass
 
 from django.db import transaction
+from django.utils import timezone
 
 from core.academic_calendar import academic_year_for_school
 from core.models import (
@@ -20,6 +22,7 @@ from core.models import (
     School,
     StudentEnrollment,
     Wing,
+    WingAssignment,
 )
 from core.preview_accounts import EMAIL_PREFIX, FULL_NAME_PREFIX
 from core.preview_school import (
@@ -124,11 +127,18 @@ def _seed_structure(school: School, result: SeedResult) -> None:
             school=school,
             code=code,
             academic_year=year,
-            defaults={
-                "name": f"{FULL_NAME_PREFIX}{name}",
-                "supervisor": supervisor if index == 0 else None,
-            },
+            defaults={"name": f"{FULL_NAME_PREFIX}{name}"},
         )
+        if index == 0:
+            WingAssignment.objects.get_or_create(
+                wing=wing,
+                role="wing_supervisor",
+                defaults={
+                    "user": supervisor,
+                    # بداية العام، وإن لم تحلّ بعدُ فمن اليوم ليحمل الجناحَ فوراً.
+                    "start_date": min(timezone.localdate(), dt.date(int(year[:4]), 9, 1)),
+                },
+            )
         wings.append(wing)
     for gi, grade in enumerate(GRADES):
         for si, section in enumerate(SECTIONS):

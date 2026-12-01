@@ -9,7 +9,7 @@ import pytest
 from django.utils import timezone
 
 from core.academic_calendar import academic_year_for_school
-from core.models import TimeBand, Wing
+from core.models import TimeBand
 from core.models.academic import WingCoverage
 from operations.models import Session, TimeSlotConfig
 from tests.conftest import (
@@ -19,6 +19,7 @@ from tests.conftest import (
     StudentEnrollmentFactory,
     UserFactory,
 )
+from tests.wing_helpers import held_wing
 
 SUNDAY = dt.date(2026, 9, 13)
 MONDAY = dt.date(2026, 9, 14)
@@ -68,9 +69,7 @@ def bells(school, band):
 
 @pytest.fixture
 def wing(school, year, holder):
-    return Wing.objects.create(
-        school=school, code="w1", name="جناح 1", academic_year=year, supervisor=holder
-    )
+    return held_wing(school=school, code="w1", name="جناح 1", academic_year=year, supervisor=holder)
 
 
 @pytest.fixture

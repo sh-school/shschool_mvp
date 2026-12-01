@@ -28,6 +28,7 @@ from tests.conftest import (
     RoleFactory,
     UserFactory,
 )
+from tests.wing_helpers import hold
 from wings.services import coverage_rows, floors_overview, substitute_pool
 
 pytestmark = pytest.mark.django_db
@@ -81,10 +82,8 @@ def wings(school, year, staff):
         )
     call_command("seed_wings", "--assign", stdout=io.StringIO())
     made = {w.code: w for w in Wing.objects.filter(school=school, academic_year=year)}
-    made["w1"].supervisor = staff["own1"]
-    made["w1"].save(update_fields=["supervisor"])
-    made["w2"].supervisor = staff["own2"]
-    made["w2"].save(update_fields=["supervisor"])
+    hold(made["w1"], staff["own1"])
+    hold(made["w2"], staff["own2"])
     return made
 
 
@@ -128,7 +127,7 @@ class TestWhoHoldsTheWingToday:
         assert wings["w1"].current_supervisor(dt.date(2027, 1, 1)) == staff["spare"]
 
     def test_a_wing_with_neither_holds_nobody(self, wings, staff):
-        assert wings["w3"].supervisor is None
+        assert not wings["w3"].assignments.exists()
         assert wings["w3"].current_supervisor(MONDAY) is None
 
     def test_coverage_fills_a_vacant_wing(self, wings, staff):

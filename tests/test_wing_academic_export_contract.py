@@ -20,7 +20,6 @@ from assessments.export_tables import GRADEBOOK_TABLE
 from assessments.models import SubjectClassSetup
 from core.capabilities import has_capability
 from core.exports import contract, registry
-from core.models.academic import Wing
 from operations.models import ExitPermit, Subject
 from reports.export_tables import CLASS_RESULTS_TABLE
 from tests.conftest import (
@@ -30,6 +29,7 @@ from tests.conftest import (
     StudentEnrollmentFactory,
     UserFactory,
 )
+from tests.wing_helpers import held_wing
 from wings import ministry_selectors
 from wings.exit_permit_services import issue_permit
 from wings.export_tables import EXIT_PERMITS_TABLE, MINISTRY_TABLE, REGISTER_TABLE
@@ -59,10 +59,10 @@ def world(school, seeded_calendar):
     year = seeded_calendar
     mine = _staff(school, "admin_supervisor", "مشرفُ الجناح الأوّل", "29000000031")
     other = _staff(school, "admin_supervisor", "مشرفُ الجناح الثاني", "29000000032")
-    wing1 = Wing.objects.create(
+    wing1 = held_wing(
         school=school, code="w1", name="جناح 1", academic_year=year, supervisor=mine, order=1
     )
-    wing2 = Wing.objects.create(
+    wing2 = held_wing(
         school=school, code="w2", name="جناح 2", academic_year=year, supervisor=other, order=2
     )
     klass1 = ClassGroupFactory(

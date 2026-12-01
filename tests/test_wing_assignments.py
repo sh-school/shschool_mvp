@@ -87,11 +87,11 @@ class TestHistory:
         assert wing.current_supervisor(today) == spare
         assert wing.holders(today).field == field
 
-    def test_before_any_assignment_the_legacy_supervisor_still_holds(self, school, wings, boss):
+    def test_the_abandoned_column_no_longer_holds_the_wing(self, school, wings):
         legacy = _staff(school, "admin_supervisor", "29000000002")
         Wing.objects.filter(pk=wings[0].pk).update(supervisor=legacy)
-        assert Wing.objects.get(pk=wings[0].pk).current_supervisor() == legacy
-        assert Wing.is_held_by(legacy)
+        assert Wing.objects.get(pk=wings[0].pk).current_supervisor() is None
+        assert not Wing.is_held_by(legacy)
 
 
 class TestRules:
@@ -215,3 +215,78 @@ class TestMigrationCopy:
         module.copy_supervisors(apps, None)
         assert WingAssignment.objects.filter(user=owner, role=SUP).count() == 1
         assert WingCoverage._meta.get_field("role").default == SUP
+
+
+def _remaining():
+    module = importlib.import_module("core.migrations.0090_wing_supervisor_to_assignments")
+    module.assign_remaining_supervisors(apps, None)
+
+
+def _legacy_wing(school, code, year_, owner, **extra):
+    """جناحٌ بالعمود المهجور وحدَه — حالُ البيانات قبل `0090`."""
+    return Wing.objects.create(
+        school=school, code=code, name=code, academic_year=year_, supervisor=owner, **extra
+    )
+
+
+class TestRemainingSupervisorsMigration:
+    def test_a_past_year_wing_gets_a_closed_assignment_and_the_latest_an_open_one(self, school):
+        owner = _staff(school, "admin_supervisor", "29000000002")
+        old = _legacy_wing(school, "w1", "2024-2025", owner)
+        new = _legacy_wing(school, "w1", "2025-2026", owner)
+        _remaining()
+
+        past = Wing.objects.get(pk=old.pk)
+        assert past.holder_of(SUP, dt.date(2025, 3, 1)) == owner
+        assert past.assignments.get().end_date == dt.date(2025, 8, 31)
+        current = Wing.objects.get(pk=new.pk).assignments.get()
+        assert (current.start_date, current.end_date) == (dt.date(2025, 9, 1), None)
+
+    def test_running_twice_does_not_duplicate_and_an_assigned_wing_is_left_alone(self, school):
+        owner = _staff(school, "admin_supervisor", "29000000002")
+        other = _staff(school, "admin_supervisor", "29000000003")
+        _legacy_wing(school, "w1", "2025-2026", owner)
+        kept = _legacy_wing(school, "w2", "2025-2026", other)
+        WingAssignment.objects.create(
+            wing=kept, role=SUP, user=other, start_date=dt.date(2025, 10, 1)
+        )
+        _remaining()
+        _remaining()
+        assert WingAssignment.objects.count() == 2
+        assert kept.assignments.get().start_date == dt.date(2025, 10, 1)
+
+    def test_an_inactive_wing_never_collides_with_the_active_one(self, school):
+        owner = _staff(school, "admin_supervisor", "29000000002")
+        active = _legacy_wing(school, "w1", "2025-2026", owner)
+        closed = _legacy_wing(school, "w2", "2025-2026", owner, is_active=False)
+        _remaining()
+        assert active.assignments.filter(user=owner).exists()
+        assert not closed.assignments.exists()
+
+
+class TestCoverageAgainstTheAssigned:
+    def test_the_substitute_cannot_be_the_assigned_holder_of_the_period(self, school, wings, boss):
+        owner = _staff(school, "admin_supervisor", "29000000002")
+        today = timezone.localdate()
+        assign_wing_role(wing=wings[0], role=SUP, user=owner, by=boss, start_date=today)
+        with pytest.raises(ValidationError) as err:
+            WingCoverage(wing=wings[0], substitute=owner, start_date=today).full_clean()
+        assert "substitute" in err.value.message_dict
+        # قبل بدء تعيينه ليس أصيلاً
+        before = today - dt.timedelta(days=9)
+        WingCoverage(
+            wing=wings[0], substitute=owner, start_date=before, end_date=before
+        ).full_clean()
+
+
+class TestThePrincipalOnScreen:
+    def test_a_covered_wing_names_the_assigned_one_as_principal(self, school, wings, boss):
+        from wings.services import coverage_rows
+
+        owner = _staff(school, "admin_supervisor", "29000000002")
+        spare = _staff(school, "admin_supervisor", "29000000003")
+        today = timezone.localdate()
+        assign_wing_role(wing=wings[0], role=SUP, user=owner, by=boss, start_date=today)
+        WingCoverage.objects.create(wing=wings[0], substitute=spare, start_date=today)
+        row = coverage_rows(school, academic_year_for_school(school), today)[0]
+        assert (row["principal"], row["holder"]) == (owner, spare)

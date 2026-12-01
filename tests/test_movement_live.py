@@ -8,7 +8,6 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.academic_calendar import academic_year_for_school
-from core.models import Wing
 from operations.models import ClassExit, Session
 from tests.conftest import (
     ClassGroupFactory,
@@ -17,6 +16,7 @@ from tests.conftest import (
     StudentEnrollmentFactory,
     UserFactory,
 )
+from tests.wing_helpers import held_wing
 
 pytestmark = [pytest.mark.django_db, pytest.mark.pin_clock]
 
@@ -28,9 +28,7 @@ def _wing(school, code, nid):
     MembershipFactory(
         user=sup, school=school, role=RoleFactory(school=school, name="admin_supervisor")
     )
-    wing = Wing.objects.create(
-        school=school, code=code, name=code, academic_year=year, supervisor=sup
-    )
+    wing = held_wing(school=school, code=code, name=code, academic_year=year, supervisor=sup)
     klass.wing = wing
     klass.save(update_fields=["wing"])
     return klass, sup

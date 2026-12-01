@@ -17,7 +17,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import AuditLog, Wing
+from core.models import AuditLog
 from operations.models import AbsenceAlert, Session, StudentAttendance
 from tests.conftest import (
     BehaviorInfractionFactory,
@@ -27,6 +27,7 @@ from tests.conftest import (
     StudentEnrollmentFactory,
     UserFactory,
 )
+from tests.wing_helpers import held_wing
 from wings.scope import StudentScope
 
 pytestmark = pytest.mark.django_db
@@ -54,9 +55,7 @@ def _pupil(school, klass, name):
 
 
 def _wing(school, year, code, name, supervisor, klass):
-    wing = Wing.objects.create(
-        school=school, code=code, name=name, academic_year=year, supervisor=supervisor
-    )
+    wing = held_wing(school=school, code=code, name=name, academic_year=year, supervisor=supervisor)
     klass.wing = wing
     klass.save(update_fields=["wing"])
     return wing

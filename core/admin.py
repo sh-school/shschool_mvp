@@ -440,11 +440,7 @@ class ClassGroupAdmin(SchoolScopedAdmin):
 
 @admin.register(Wing)
 class WingAdmin(SchoolScopedAdmin):
-    """المشرفُ يُعيَّن من هنا — و`seed_wings` لا يخمّنه.
-
-    و`autocomplete_fields` على المشرف يفتح على كلّ مستخدمي القاعدة؛ والنموذجُ
-    يردُّ من ليس مشرفاً إداريّاً ولا نائباً إداريّاً عند الحفظ، لا بعده.
-    """
+    """بياناتُ الجناح وحدَها — والمشرفُ يُعيَّن من شاشة «إدارة الأجنحة» (`WingAssignment`)."""
 
     school_lookup = "school"
 
@@ -453,14 +449,13 @@ class WingAdmin(SchoolScopedAdmin):
         "code",
         "floor",
         "academic_year",
-        "supervisor",
         "section_count",
         "is_active",
     )
     list_filter = ("school", "academic_year", "floor", "is_active")
     search_fields = ("name", "code")
-    autocomplete_fields = ("supervisor",)
-    list_select_related = ("supervisor", "school")
+    exclude = ("supervisor",)
+    list_select_related = ("school",)
     ordering = ("order", "code")
 
     @admin.display(description="عدد الشُّعب")

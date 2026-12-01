@@ -8,7 +8,6 @@ import datetime as dt
 import pytest
 from django.urls import reverse
 
-from core.models import Wing
 from operations.models import Session, StudentAttendance
 from student_affairs.selectors import early_attendance_counts
 from tests.attendance_fixtures import *  # noqa: F403
@@ -19,6 +18,7 @@ from tests.conftest import (
     StudentEnrollmentFactory,
     UserFactory,
 )
+from tests.wing_helpers import held_wing
 from wings.scope import StudentScope
 
 pytestmark = pytest.mark.django_db
@@ -119,7 +119,7 @@ def test_section_totals_add_up_to_the_wing(school, year, wing, klass, teacher, b
 
 
 def test_a_wing_bound_scope_sees_only_its_wing(school, year, wing, klass, teacher, bells):
-    stranger_wing = Wing.objects.create(
+    stranger_wing = held_wing(
         school=school, code="w2", name="جناح 2", academic_year=year, supervisor=teacher
     )
     stranger = ClassGroupFactory(

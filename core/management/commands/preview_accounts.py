@@ -32,7 +32,16 @@ from django.utils import timezone
 from core import preview_accounts as preview_module
 from core import preview_school as second_school
 from core.academic_calendar import academic_year_for_school
-from core.models import AuditLog, CustomUser, Membership, Role, School, Wing, WingCoverage
+from core.models import (
+    AuditLog,
+    CustomUser,
+    Membership,
+    Role,
+    School,
+    Wing,
+    WingAssignment,
+    WingCoverage,
+)
 from core.preview_accounts import (
     DEPARTMENT_NAMES,
     EMAIL_PREFIX,
@@ -330,7 +339,14 @@ class Command(BaseCommand):
         live = WingCoverage.objects.filter(wing__in=wings, start_date__lte=today).filter(
             Q(end_date__isnull=True) | Q(end_date__gte=today)
         )
-        mine = {w.pk for w in wings if w.supervisor_id == user.pk} | set(
+        assigned = WingAssignment.objects.filter(
+            Q(end_date__isnull=True) | Q(end_date__gte=today),
+            wing__in=wings,
+            user=user,
+            role="wing_supervisor",
+            start_date__lte=today,
+        )
+        mine = set(assigned.values_list("wing_id", flat=True)) | set(
             live.filter(substitute=user).values_list("wing_id", flat=True)
         )
         busy = set(live.values_list("wing_id", flat=True))

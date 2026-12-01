@@ -241,10 +241,10 @@ def _day_for(school: School, day: dt.date | None) -> dt.date:
 
 def _class_or_404(school: School, class_id: Any) -> ClassGroup:
     try:
-        # الإنابةُ والتعيينُ والأصيلُ القديم تُجلب مع الجناح دفعةً واحدة: `current_supervisor`
+        # الإنابةُ والتعيينُ تُجلبان مع الجناح دفعةً واحدة: `current_supervisor`
         # يقرأ `coverages.all()` و`assignments.all()` ولكلّ استدعاءٍ استعلامٌ إن لم تُجلب (W-20261119-005).
         return (
-            ClassGroup.objects.select_related("wing", "wing__supervisor", "time_band", "school")
+            ClassGroup.objects.select_related("wing", "time_band", "school")
             .prefetch_related(
                 Prefetch(
                     "wing__coverages", queryset=WingCoverage.objects.select_related("substitute")

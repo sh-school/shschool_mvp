@@ -10,7 +10,6 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models.academic import Wing
 from operations.models import ClassExit, PeriodConfirmation, Session, StudentAttendance
 from quality import supervisor_followup_selectors as selectors
 from quality.models import SupervisorFollowUp
@@ -22,6 +21,7 @@ from tests.conftest import (
     RoleFactory,
     UserFactory,
 )
+from tests.wing_helpers import held_wing
 
 pytestmark = [pytest.mark.django_db, pytest.mark.pin_clock]
 
@@ -51,7 +51,7 @@ def sections(school, supervisor):
     from core.academic_calendar import academic_year_for_school
 
     year = academic_year_for_school(school, MONDAY)
-    wing = Wing.objects.create(
+    wing = held_wing(
         school=school, code="w1", name="جناح 1", supervisor=supervisor, academic_year=year
     )
     return [ClassGroupFactory(school=school, wing=wing, academic_year=year) for _ in range(2)]
