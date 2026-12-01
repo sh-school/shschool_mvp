@@ -10867,3 +10867,111 @@ def test_0105_spec_codes_and_dependency_on_0104():
         ("R-5", "#504", "#504 #1489"),
     ]
     assert _sync105.Migration.dependencies == [("roadmap", "0104_sync_owner_closures_2026_11_30")]
+
+
+# ── 0106: إغلاقُ QCC-09 وN-050 بقرار المالك المباشر وتصحيحُ نصّيهما (2026-12-01) ──
+
+_sync106 = importlib.import_module("roadmap.migrations.0106_sync_owner_closures_2026_12_01")
+
+
+class _Apps106:
+    @staticmethod
+    def get_model(_app, name):
+        return {"RoadmapItem": RoadmapItem}[name]
+
+
+def _item106(code, status="doing", progress=90, **over):
+    fields = {
+        "status": status,
+        "progress": progress,
+        "note": "قديمة",
+        "title": "مركزُ قيادة الجودة: إعادةُ تخطيط اللوحة (ستُّ مجموعاتٍ)",
+        "criterion": "ستُّ مجموعاتٍ وبطاقتان متجاورتان",
+        "pr": "",
+    }
+    fields.update(over)
+    return RoadmapItem.objects.create(code=code, lane="quality", **fields)
+
+
+def test_0106_closes_qcc09_once_and_corrects_its_title_and_criterion():
+    from datetime import date
+
+    _item106("QCC-09")
+    assert _sync106.sync(RoadmapItem) == ["QCC-09"]
+    item = RoadmapItem.objects.get(code="QCC-09")
+    assert (item.status, item.progress, item.end_date) == ("done", 100, date(2026, 12, 1))
+    assert item.title == "مركزُ قيادة الجودة: إعادةُ تخطيط اللوحة (خمسُ مجموعاتٍ)"
+    assert item.criterion == "خمسُ مجموعاتٍ وبطاقتان متجاورتان"
+    assert item.note == (
+        "قديمة\n[2026-12-01] أُغلق بقرار المالك المباشر: "
+        "اعتُمدت خمس مجموعات لا ست وصُحّح العنوان والمعيار."
+    )
+
+
+def test_0106_closes_n050_and_corrects_only_its_criterion():
+    _item106(
+        "N-050",
+        title="ختمُ التقرير",
+        criterion="ختمٌ (الاسمُ ووقتُ الدوحة) عند وجود البيانات",
+    )
+    _sync106.forwards(_Apps106, None)
+    item = RoadmapItem.objects.get(code="N-050")
+    assert (item.status, item.progress) == ("done", 100)
+    assert item.title == "ختمُ التقرير"
+    assert item.criterion == "ختمٌ (الاسمُ وحده) عند وجود البيانات"
+    assert item.note.endswith(
+        "[2026-12-01] أُغلق بقرار المالك المباشر بعد معاينته PDF على الإنتاج: "
+        "التوقيع بالاسم وحده (#1352) وصُحّح المعيار."
+    )
+
+
+def test_0106_missing_phrase_keeps_the_text_and_still_closes():
+    _item106("N-050", criterion="معيارٌ بلا العبارة")
+    _sync106.forwards(_Apps106, None)
+    item = RoadmapItem.objects.get(code="N-050")
+    assert item.status == "done"
+    assert item.criterion == "معيارٌ بلا العبارة"
+
+
+def test_0106_item_that_differs_from_expectation_is_left_untouched():
+    _item106("QCC-09", progress=80)
+    _item106("N-050", status="todo", progress=90, criterion="ختمٌ (الاسمُ ووقتُ الدوحة)")
+    assert _sync106.sync(RoadmapItem) == []
+    qcc = RoadmapItem.objects.get(code="QCC-09")
+    assert (qcc.status, qcc.progress, qcc.note) == ("doing", 80, "قديمة")
+    assert "ستُّ مجموعاتٍ" in qcc.title
+    n050 = RoadmapItem.objects.get(code="N-050")
+    assert (n050.status, n050.criterion, n050.note) == (
+        "todo",
+        "ختمٌ (الاسمُ ووقتُ الدوحة)",
+        "قديمة",
+    )
+
+
+def test_0106_runs_once_without_repeating_note_or_replacement_and_keeps_a_third_item():
+    _item106("QCC-09")
+    _item106("N-050", criterion="الاسمُ ووقتُ الدوحة")
+    _item106("N-045", status="doing", progress=90, note="ملاحظة", criterion="الاسمُ ووقتُ الدوحة")
+    _sync106.forwards(_Apps106, None)
+    _sync106.forwards(_Apps106, None)
+    assert _sync106.sync(RoadmapItem) == []
+    qcc = RoadmapItem.objects.get(code="QCC-09")
+    assert qcc.note.count("أُغلق بقرار المالك المباشر") == 1
+    assert qcc.title.count("خمسُ مجموعاتٍ") == 1
+    n45 = RoadmapItem.objects.get(code="N-045")
+    assert (n45.status, n45.progress, n45.note, n45.criterion) == (
+        "doing",
+        90,
+        "ملاحظة",
+        "الاسمُ ووقتُ الدوحة",
+    )
+
+
+def test_0106_forwards_noop_on_empty_db():
+    _sync106.forwards(_Apps106, None)
+    assert RoadmapItem.objects.count() == 0
+
+
+def test_0106_spec_codes_and_dependency_on_0105():
+    assert [s["code"] for s in _sync106.ITEMS] == ["QCC-09", "N-050"]
+    assert _sync106.Migration.dependencies == [("roadmap", "0105_sync_unsynced_merged_2026_11_30")]
