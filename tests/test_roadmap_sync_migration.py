@@ -11156,3 +11156,87 @@ def test_0108_forwards_noop_on_empty_db() -> None:
 def test_0108_spec_codes_and_dependency_on_0107() -> None:
     assert [s["code"] for s in _sync108.ITEMS] == [*_CLOSED108, "N-076"]
     assert _sync108.Migration.dependencies == [("roadmap", "0107_sync_owner_reconcile_2026_12_02")]
+
+
+# ── 0109: إغلاقُ N-076 بعد إصداريه #1584 و#1585 (2026-12-02) ──
+
+_sync109 = importlib.import_module("roadmap.migrations.0109_sync_n076_closed_2026_12_02")
+
+
+def _item109(status: str = "doing", progress: int = 40, **over: object) -> RoadmapItem:
+    fields: dict[str, object] = {
+        "status": status,
+        "progress": progress,
+        "note": "قديمة",
+        "title": "بندٌ اختباريّ",
+        "criterion": "معيارٌ اختباريّ",
+        "pr": "",
+    }
+    fields.update(over)
+    return RoadmapItem.objects.create(code="N-076", lane="ops", **fields)
+
+
+def test_0109_closes_n076_with_both_prs_and_one_note() -> None:
+    from datetime import date
+
+    _item109()
+    assert _sync109.sync(RoadmapItem) == ["N-076"]
+    item = RoadmapItem.objects.get(code="N-076")
+    assert (item.status, item.progress) == ("done", 100)
+    assert item.end_date == date(2026, 12, 2)
+    assert item.pr == "#1584 #1585"
+    assert item.title == "بندٌ اختباريّ"
+    assert item.criterion == "معيارٌ اختباريّ"
+    assert item.note.count(_sync109.NOTE) == 1
+    assert item.note.startswith("قديمة\n[2026-12-02] ")
+
+
+def test_0109_runs_once_and_noop_on_second_run() -> None:
+    _item109()
+    _sync109.forwards(_Apps106, None)
+    _sync109.forwards(_Apps106, None)
+    assert _sync109.sync(RoadmapItem) == []
+    item = RoadmapItem.objects.get(code="N-076")
+    assert item.note.count(_sync109.NOTE) == 1
+    assert item.pr == "#1584 #1585"
+
+
+def test_0109_keeps_an_earlier_pr_and_adds_both_after_it() -> None:
+    _item109(pr="#1500")
+    _sync109.sync(RoadmapItem)
+    assert RoadmapItem.objects.get(code="N-076").pr == "#1500 #1584 #1585"
+
+
+def test_0109_does_not_repeat_a_pr_already_listed() -> None:
+    _item109(pr="#1584")
+    _sync109.sync(RoadmapItem)
+    assert RoadmapItem.objects.get(code="N-076").pr == "#1584 #1585"
+
+
+def test_0109_leaves_pr_as_is_when_the_result_would_exceed_64() -> None:
+    long_pr = "#1001 #1002 #1003 #1004 #1005 #1006 #1007 #1008 #1009 #1010"
+    assert len(f"{long_pr} #1584 #1585") > 64
+    _item109(pr=long_pr)
+    _sync109.sync(RoadmapItem)
+    assert RoadmapItem.objects.get(code="N-076").pr == long_pr
+
+
+def test_0109_item_whose_status_differs_from_doing_is_left_untouched() -> None:
+    _item109(status="todo", progress=0)
+    assert _sync109.sync(RoadmapItem) == []
+    item = RoadmapItem.objects.get(code="N-076")
+    assert (item.status, item.progress, item.note, item.pr) == ("todo", 0, "قديمة", "")
+
+
+def test_0109_missing_item_and_empty_db_are_noops() -> None:
+    _sync109.forwards(_Apps106, None)
+    assert RoadmapItem.objects.count() == 0
+    assert _sync109.sync(RoadmapItem) == []
+
+
+def test_0109_spec_codes_and_dependency_on_0108() -> None:
+    assert _sync109.CODE == "N-076"
+    assert _sync109.PRS == ("#1584", "#1585")
+    assert _sync109.Migration.dependencies == [
+        ("roadmap", "0108_sync_owner_command_closures_2026_12_02")
+    ]
