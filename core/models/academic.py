@@ -212,16 +212,6 @@ class Wing(WingHoldersMixin, models.Model):
     name = models.CharField(max_length=60, verbose_name="الاسم")
     floor = models.CharField(max_length=6, choices=FLOORS, default="ground", verbose_name="الطابق")
     order = models.PositiveSmallIntegerField(default=0, verbose_name="الترتيب")
-    #: مهجورٌ لا يُقرأ ولا يُكتب: المشرفُ في `WingAssignment` وأهليّتُه في `clean()` هناك.
-    #: يُحذف هو وقيدُه في طلبٍ لاحقٍ بعد استقرار هذا الإصدار (توسيعٌ ثمّ تقليص).
-    supervisor = models.ForeignKey(
-        CustomUser,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="supervised_wings",
-        verbose_name="المشرف الإداريّ",
-    )
     academic_year = models.CharField(
         max_length=9, default=default_academic_year, verbose_name="العام الدراسي"
     )
@@ -237,15 +227,6 @@ class Wing(WingHoldersMixin, models.Model):
             models.UniqueConstraint(
                 fields=["school", "code", "academic_year"],
                 name="unique_wing_code_per_year",
-            ),
-            # ولا يحمل أحدٌ جناحين في عامٍ واحد: خمسةُ أجنحةٍ لخمسةِ أشخاص،
-            # ومن حمل اثنين صار نقطةَ فشلٍ مضاعفة. والقيدُ جزئيٌّ كي لا
-            # يتصادم جناحان بلا مشرفٍ بعدُ (`NULL` لا يساوي `NULL` في
-            # الفهرس، لكنّ الشرطَ يقولها صراحةً لقارئ الهجرة).
-            models.UniqueConstraint(
-                fields=["school", "supervisor", "academic_year"],
-                condition=models.Q(supervisor__isnull=False, is_active=True),
-                name="unique_wing_supervisor_per_year",
             ),
         ]
 
