@@ -454,7 +454,6 @@ class WingAdmin(SchoolScopedAdmin):
     )
     list_filter = ("school", "academic_year", "floor", "is_active")
     search_fields = ("name", "code")
-    exclude = ("supervisor",)
     list_select_related = ("school",)
     ordering = ("order", "code")
 

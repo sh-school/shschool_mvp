@@ -7,10 +7,8 @@
 """
 
 import datetime as dt
-import importlib
 
 import pytest
-from django.apps import apps
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.urls import reverse
@@ -87,12 +85,6 @@ class TestHistory:
         assert wing.current_supervisor(today) == spare
         assert wing.holders(today).field == field
 
-    def test_the_abandoned_column_no_longer_holds_the_wing(self, school, wings):
-        legacy = _staff(school, "admin_supervisor", "29000000002")
-        Wing.objects.filter(pk=wings[0].pk).update(supervisor=legacy)
-        assert Wing.objects.get(pk=wings[0].pk).current_supervisor() is None
-        assert not Wing.is_held_by(legacy)
-
 
 class TestRules:
     def test_one_person_cannot_hold_two_roles_in_the_same_wing(self, school, wings, boss):
@@ -115,6 +107,36 @@ class TestRules:
         assign_wing_role(wing=wings[0], role=SUP, user=person, by=boss, start_date=today)
         assign_wing_role(wing=wings[1], role=FIELD, user=person, by=boss, start_date=today)
         assert Wing.is_held_by(person)
+
+    def test_the_holder_cannot_hold_the_role_in_two_wings_over_overlapping_periods(
+        self, school, wings, boss
+    ):
+        person = _staff(school, "admin_supervisor", "29000000002")
+        today = timezone.localdate()
+        assign_wing_role(wing=wings[0], role=SUP, user=person, by=boss, start_date=today)
+        with pytest.raises(ValidationError):
+            assign_wing_role(
+                wing=wings[1],
+                role=SUP,
+                user=person,
+                by=boss,
+                start_date=today + dt.timedelta(days=5),
+            )
+
+    def test_the_holder_may_move_by_ending_the_first_assignment(self, school, wings, boss):
+        person = _staff(school, "admin_supervisor", "29000000002")
+        today = timezone.localdate()
+        first = assign_wing_role(
+            wing=wings[0],
+            role=SUP,
+            user=person,
+            by=boss,
+            start_date=today - dt.timedelta(days=10),
+        )
+        first.end_date = today - dt.timedelta(days=1)
+        first.save()
+        assign_wing_role(wing=wings[1], role=SUP, user=person, by=boss, start_date=today)
+        assert Wing.objects.get(pk=wings[1].pk).current_supervisor(today) == person
 
     def test_the_database_refuses_what_clean_would_miss(self, school, wings, boss):
         person = _staff(school, "admin_supervisor", "29000000002")
@@ -204,64 +226,6 @@ class TestManagementScreen:
         assert client_as(_staff(school, "vice_academic", "29000000008")).get(
             reverse("wings:management")
         ).status_code in (302, 403)
-
-
-class TestMigrationCopy:
-    def test_copying_twice_does_not_duplicate(self, school, wings):
-        owner = _staff(school, "admin_supervisor", "29000000002")
-        Wing.objects.filter(pk=wings[0].pk).update(supervisor=owner)
-        module = importlib.import_module("core.migrations.0087_wing_assignment")
-        module.copy_supervisors(apps, None)
-        module.copy_supervisors(apps, None)
-        assert WingAssignment.objects.filter(user=owner, role=SUP).count() == 1
-        assert WingCoverage._meta.get_field("role").default == SUP
-
-
-def _remaining():
-    module = importlib.import_module("core.migrations.0090_wing_supervisor_to_assignments")
-    module.assign_remaining_supervisors(apps, None)
-
-
-def _legacy_wing(school, code, year_, owner, **extra):
-    """جناحٌ بالعمود المهجور وحدَه — حالُ البيانات قبل `0090`."""
-    return Wing.objects.create(
-        school=school, code=code, name=code, academic_year=year_, supervisor=owner, **extra
-    )
-
-
-class TestRemainingSupervisorsMigration:
-    def test_a_past_year_wing_gets_a_closed_assignment_and_the_latest_an_open_one(self, school):
-        owner = _staff(school, "admin_supervisor", "29000000002")
-        old = _legacy_wing(school, "w1", "2024-2025", owner)
-        new = _legacy_wing(school, "w1", "2025-2026", owner)
-        _remaining()
-
-        past = Wing.objects.get(pk=old.pk)
-        assert past.holder_of(SUP, dt.date(2025, 3, 1)) == owner
-        assert past.assignments.get().end_date == dt.date(2025, 8, 31)
-        current = Wing.objects.get(pk=new.pk).assignments.get()
-        assert (current.start_date, current.end_date) == (dt.date(2025, 9, 1), None)
-
-    def test_running_twice_does_not_duplicate_and_an_assigned_wing_is_left_alone(self, school):
-        owner = _staff(school, "admin_supervisor", "29000000002")
-        other = _staff(school, "admin_supervisor", "29000000003")
-        _legacy_wing(school, "w1", "2025-2026", owner)
-        kept = _legacy_wing(school, "w2", "2025-2026", other)
-        WingAssignment.objects.create(
-            wing=kept, role=SUP, user=other, start_date=dt.date(2025, 10, 1)
-        )
-        _remaining()
-        _remaining()
-        assert WingAssignment.objects.count() == 2
-        assert kept.assignments.get().start_date == dt.date(2025, 10, 1)
-
-    def test_an_inactive_wing_never_collides_with_the_active_one(self, school):
-        owner = _staff(school, "admin_supervisor", "29000000002")
-        active = _legacy_wing(school, "w1", "2025-2026", owner)
-        closed = _legacy_wing(school, "w2", "2025-2026", owner, is_active=False)
-        _remaining()
-        assert active.assignments.filter(user=owner).exists()
-        assert not closed.assignments.exists()
 
 
 class TestCoverageAgainstTheAssigned:
