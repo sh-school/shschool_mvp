@@ -44,13 +44,9 @@ def indicator_evidence(
 
 def _wing_section_ids(school: School, supervisor: CustomUser, on: dt.date) -> set[Any]:
     """الشُّعبُ النشطةُ في الجناح الذي يحمله المشرفُ في آخر يومٍ من الفترة."""
-    wings = (
-        Wing.objects.filter(
-            school=school, academic_year=academic_year_for_school(school, on), is_active=True
-        )
-        .select_related("supervisor")
-        .prefetch_related("coverages__substitute", "assignments__user", "class_groups")
-    )
+    wings = Wing.objects.filter(
+        school=school, academic_year=academic_year_for_school(school, on), is_active=True
+    ).prefetch_related("coverages__substitute", "assignments__user", "class_groups")
     return {
         klass.pk
         for wing in wings

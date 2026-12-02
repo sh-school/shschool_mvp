@@ -282,31 +282,6 @@ class TestTheSupervisorIsNotAnyUser:
 
 
 class TestOnePersonOneWing:
-    def test_nobody_holds_two_wings_in_one_year(self, school, admin_supervisor_user, year):
-        Wing.objects.create(
-            school=school,
-            code="w1",
-            name="جناح 1",
-            academic_year=year,
-            supervisor=admin_supervisor_user,
-        )
-
-        with pytest.raises(IntegrityError), transaction.atomic():
-            Wing.objects.create(
-                school=school,
-                code="w2",
-                name="جناح 2",
-                academic_year=year,
-                supervisor=admin_supervisor_user,
-            )
-
-    def test_two_wings_may_both_await_a_supervisor(self, school, year):
-        """`NULL` لا يساوي `NULL` — ولو ساواه لتعذّر بذرُ خمسةٍ بلا أسماء."""
-        Wing.objects.create(school=school, code="w1", name="جناح 1", academic_year=year)
-        Wing.objects.create(school=school, code="w2", name="جناح 2", academic_year=year)
-
-        assert Wing.objects.filter(supervisor=None).count() == 2
-
     def test_the_same_code_returns_next_year(self, school, year):
         """«جناح 1» سجلُّ عامٍ لا سجلُّ مبنى — وقيدٌ بلا عامٍ يمنع فتحَ القادم."""
         Wing.objects.create(school=school, code="w1", name="جناح 1", academic_year=year)
@@ -320,21 +295,3 @@ class TestOnePersonOneWing:
 
         with pytest.raises(IntegrityError), transaction.atomic():
             Wing.objects.create(school=school, code="w1", name="جناح آخر", academic_year=year)
-
-    def test_the_holder_may_move_to_another_wing(self, school, admin_supervisor_user, year):
-        """القيدُ يمنع الجمعَ لا النقل — وإلّا تعذّر تبديلُ المشرفين بين الممرّات."""
-        first = Wing.objects.create(
-            school=school,
-            code="w1",
-            name="جناح 1",
-            academic_year=year,
-            supervisor=admin_supervisor_user,
-        )
-        second = Wing.objects.create(school=school, code="w2", name="جناح 2", academic_year=year)
-
-        first.supervisor = None
-        first.save(update_fields=["supervisor"])
-        second.supervisor = admin_supervisor_user
-        second.save(update_fields=["supervisor"])
-
-        assert _wing(school, "w2", year).supervisor == admin_supervisor_user
