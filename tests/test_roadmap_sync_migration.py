@@ -11071,3 +11071,88 @@ def test_0107_forwards_noop_on_empty_db() -> None:
 def test_0107_spec_codes_and_dependency_on_0106() -> None:
     assert [s["code"] for s in _sync107.ITEMS] == ["CLN-16", "REP-08", "REP-09", "REP-22", "QCC-10"]
     assert _sync107.Migration.dependencies == [("roadmap", "0106_sync_owner_closures_2026_12_01")]
+
+
+# ── 0108: إغلاقُ سبعةِ بنودِ أوامرِ إنتاجٍ بإقرار المالك، وN-076 يبقى «يجري» (2026-12-02) ──
+
+_sync108 = importlib.import_module("roadmap.migrations.0108_sync_owner_command_closures_2026_12_02")
+
+_STAMP108 = "[2026-12-02]"
+_CLOSED108 = ["U-01", "U-37", "U-39", "DBT-15", "OWN-29", "OWN-02", "CLN-05"]
+
+
+def _item108(code: str, status: str, progress: int, **over: object) -> RoadmapItem:
+    fields: dict[str, object] = {
+        "status": status,
+        "progress": progress,
+        "note": "قديمة",
+        "title": "بندٌ اختباريّ",
+        "criterion": "معيارٌ اختباريّ",
+        "pr": "",
+    }
+    fields.update(over)
+    return RoadmapItem.objects.create(code=code, lane="ops", **fields)
+
+
+def _seed108() -> None:
+    for code in _CLOSED108:
+        _item108(code, "deferred" if code == "OWN-02" else "todo", 0)
+    _item108("N-076", "doing", 40)
+
+
+def test_0108_closes_the_seven_and_keeps_n076_doing() -> None:
+    from datetime import date
+
+    _seed108()
+    assert _sync108.sync(RoadmapItem) == [*_CLOSED108, "N-076"]
+    for code in _CLOSED108:
+        item = RoadmapItem.objects.get(code=code)
+        assert (item.status, item.progress) == ("done", 100), code
+        assert item.end_date == date(2026, 12, 2), code
+        assert item.title == "بندٌ اختباريّ"
+        assert item.criterion == "معيارٌ اختباريّ"
+        assert item.note.count(_STAMP108) == 1, code
+    n076 = RoadmapItem.objects.get(code="N-076")
+    assert (n076.status, n076.progress) == ("doing", 40)
+    assert n076.end_date != date(2026, 12, 2)
+    assert n076.note.endswith(
+        f"{_STAMP108} أقرّ المالك بتشغيل الملء على الإنتاج؛ بقي حذف العمود القديم بطلب مستقل."
+    )
+
+
+def test_0108_runs_once_without_repeating_notes_and_noop_on_second_run() -> None:
+    _seed108()
+    _sync108.forwards(_Apps106, None)
+    _sync108.forwards(_Apps106, None)
+    assert _sync108.sync(RoadmapItem) == []
+    for item in RoadmapItem.objects.all():
+        assert item.note.count(_STAMP108) == 1, item.code
+
+
+def test_0108_item_whose_status_differs_from_expected_is_left_untouched() -> None:
+    _seed108()
+    RoadmapItem.objects.filter(code="U-01").update(status="doing", progress=30)
+    RoadmapItem.objects.filter(code="N-076").update(status="todo")
+    changed = _sync108.sync(RoadmapItem)
+    assert "U-01" not in changed
+    assert "N-076" not in changed
+    u01 = RoadmapItem.objects.get(code="U-01")
+    assert (u01.status, u01.progress, u01.note) == ("doing", 30, "قديمة")
+    n076 = RoadmapItem.objects.get(code="N-076")
+    assert (n076.status, n076.progress, n076.note) == ("todo", 40, "قديمة")
+
+
+def test_0108_missing_item_is_skipped_without_error() -> None:
+    _item108("CLN-05", "todo", 0)
+    assert _sync108.sync(RoadmapItem) == ["CLN-05"]
+    assert RoadmapItem.objects.get(code="CLN-05").status == "done"
+
+
+def test_0108_forwards_noop_on_empty_db() -> None:
+    _sync108.forwards(_Apps106, None)
+    assert RoadmapItem.objects.count() == 0
+
+
+def test_0108_spec_codes_and_dependency_on_0107() -> None:
+    assert [s["code"] for s in _sync108.ITEMS] == [*_CLOSED108, "N-076"]
+    assert _sync108.Migration.dependencies == [("roadmap", "0107_sync_owner_reconcile_2026_12_02")]
