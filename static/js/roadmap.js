@@ -507,16 +507,37 @@
         h('button', { type: 'button', class: 'btn-secondary btn-sm', text: 'إلغاء', onclick: closeDrawer })));
   }
 
+  // ── رابطُ البند: #item=<الرمز> في العنوان يعكس اللوحةَ المفتوحة ───────
+  // replaceState لا يُطلق hashchange فلا حلقةَ بين الكتابة والفتح؛ وأيُّ جزءٍ بصيغةٍ أخرى أو رمزٍ مجهولٍ يُتجاهَل بصمت
+  var HASH_RE = /^#item=(.+)$/;
+  function hashItem() {
+    var m = HASH_RE.exec(location.hash || '');
+    if (!m) return null;
+    try { return decodeURIComponent(m[1]); } catch (e) { return null; }
+  }
+  function setHashItem(id) {
+    var want = '#item=' + encodeURIComponent(id);
+    if (location.hash !== want) history.replaceState(history.state, '', location.pathname + location.search + want);
+  }
+  function clearHashItem() {
+    if (HASH_RE.test(location.hash || '')) history.replaceState(history.state, '', location.pathname + location.search);
+  }
+  // يفتح البندَ المذكورَ في الجزء إن وُجد في البيانات، وإلّا لا يفعل شيئاً (لا خطأ ولا تغيير في العنوان)
+  function openFromHash() {
+    var id = hashItem();
+    if (id && S.items.some(function (x) { return x.id === id; })) openDrawer(id);
+  }
   function openDrawer(id) {
     S.drawer = id;
     S.creating = false;
+    setHashItem(id);
     renderDrawer();
     var first = $('#rm-drawer-body select');
     if (first) first.focus();
   }
-  function openList(title, ids) { S.list = { title: title, ids: ids }; S.drawer = null; renderDrawer(); }
-  function closeDrawer() { S.drawer = null; S.list = null; S.creating = false; renderDrawer(); }
-  function openCreate() { S.creating = true; S.drawer = null; renderDrawer(); var t = $('#rm-drawer-body textarea'); if (t) t.focus(); }
+  function openList(title, ids) { S.list = { title: title, ids: ids }; S.drawer = null; clearHashItem(); renderDrawer(); }
+  function closeDrawer() { S.drawer = null; S.list = null; S.creating = false; clearHashItem(); renderDrawer(); }
+  function openCreate() { S.creating = true; S.drawer = null; clearHashItem(); renderDrawer(); var t = $('#rm-drawer-body textarea'); if (t) t.focus(); }
   function listRow(it) {
     return h('button', { type: 'button', class: 'rm-lrow', onclick: function () { openDrawer(it.id); } },
       h('b', { class: 'rm-code', text: it.id }),
@@ -538,7 +559,7 @@
       $('#rm-drawer-title').textContent = 'تحرير ' + it.id;
       var y = dr.scrollTop;
       clear(body);
-      if (S.list) body.append(h('button', { type: 'button', class: 'btn-secondary btn-sm', text: 'رجوعٌ إلى القائمة', onclick: function () { S.drawer = null; renderDrawer(); } }));
+      if (S.list) body.append(h('button', { type: 'button', class: 'btn-secondary btn-sm', text: 'رجوعٌ إلى القائمة', onclick: function () { S.drawer = null; clearHashItem(); renderDrawer(); } }));
       body.append(detail(it));
       dr.scrollTop = y;
       return;
@@ -787,6 +808,8 @@
   $('#rm-drawer-close').addEventListener('click', closeDrawer);
   $('#rm-drawer').addEventListener('click', function (e) { if (e.target === this) closeDrawer(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && (S.drawer || S.creating || S.list)) closeDrawer(); });
+  // تغيّرُ الجزء والصفحةُ مفتوحة (رابطٌ آخر أو تحريرٌ يدويّ للعنوان) يفتح البندَ الجديد
+  window.addEventListener('hashchange', openFromHash);
 
   var resizeTimer = null;
   window.addEventListener('resize', function () {
@@ -810,6 +833,7 @@
     renderSummary();
     setTab(S.tab, false);
     renderAll();
+    openFromHash(); // رابطُ /roadmap/#item=<الرمز> يفتح لوحةَ البند بعد تحميل البيانات
   } catch (err) {
     say('تعذّر رسم الخارطة: ' + (err && err.message ? err.message : err) + ' — حدِّث الصفحةَ بـCtrl+Shift+R', true);
     if (window.console) console.error('roadmap', err);
