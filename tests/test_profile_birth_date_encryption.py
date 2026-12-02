@@ -4,12 +4,10 @@
 يقرأ المشفَّرَ وحده ويكتبه، وحارسةُ الهجرة 0091 توقف النشر إن خالف المشفَّرُ القديم.
 """
 
-import importlib
 from datetime import date
 
 import pytest
 from django.db import connection
-from django.db.migrations.executor import MigrationExecutor
 
 from core.models import Profile
 
@@ -76,64 +74,15 @@ class TestBirthDateEncrypted:
         assert "not-a-date" not in caplog.text and "2011" not in caplog.text
 
 
-# ── حارسةُ الهجرة 0091: المشفَّرُ يطابق القديم قبل إزالة الحقل من الحالة ──
-
-
-def _historical_apps():
-    state = MigrationExecutor(connection).loader.project_state(
-        ("core", "0090_wing_supervisor_to_assignments")
-    )
-    return state.apps
-
-
-def _set_legacy(profile, legacy, encrypted):
-    """يضبط القديمَ والمشفَّرَ بالنموذج التاريخيّ (العمودُ باقٍ في قاعدة الاختبار)."""
-    historical = _historical_apps().get_model("core", "Profile")
-    historical.objects.filter(pk=profile.pk).update(
-        birth_date=legacy, birth_date_encrypted=encrypted
-    )
-
-
-def _run_guard():
-    guard = importlib.import_module("core.migrations.0091_profile_drop_birth_date_state")
-    guard.verify_encrypted_matches_legacy(_historical_apps(), None)
-
-
 @pytest.mark.django_db
-class TestMigrationGuard:
-    def test_healthy_row_passes(self):
-        profile = Profile.objects.create(user=UserFactory())
-        _set_legacy(profile, DOB, DOB.isoformat())
+def test_birth_date_column_dropped_from_database():
+    """N-076 (2 من 2): بعد الهجرات لا عمود birth_date في الجدول والمشفَّر قائم."""
+    with connection.cursor() as cur:
+        description = connection.introspection.get_table_description(cur, Profile._meta.db_table)
+    columns = {col.name for col in description}
 
-        _run_guard()
-
-    def test_empty_encrypted_stops(self):
-        profile = Profile.objects.create(user=UserFactory())
-        _set_legacy(profile, DOB, "")
-
-        with pytest.raises(RuntimeError, match="فارغ=1 تالف=0 مخالف=0") as err:
-            _run_guard()
-        assert "2011" not in str(err.value)
-
-    def test_mismatched_encrypted_stops(self):
-        profile = Profile.objects.create(user=UserFactory())
-        _set_legacy(profile, DOB, date(2000, 1, 1).isoformat())
-
-        with pytest.raises(RuntimeError, match="فارغ=0 تالف=0 مخالف=1"):
-            _run_guard()
-
-    def test_corrupt_encrypted_stops(self):
-        profile = Profile.objects.create(user=UserFactory())
-        _set_legacy(profile, DOB, "not-a-date")
-
-        with pytest.raises(RuntimeError, match="فارغ=0 تالف=1 مخالف=0"):
-            _run_guard()
-
-    def test_row_without_legacy_value_is_not_counted(self):
-        profile = Profile.objects.create(user=UserFactory())
-        _set_legacy(profile, None, "")
-
-        _run_guard()
+    assert "birth_date" not in columns
+    assert "birth_date_encrypted" in columns
 
 
 def test_no_write_bypasses_profile_save():
