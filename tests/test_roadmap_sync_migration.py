@@ -10975,3 +10975,99 @@ def test_0106_forwards_noop_on_empty_db():
 def test_0106_spec_codes_and_dependency_on_0105():
     assert [s["code"] for s in _sync106.ITEMS] == ["QCC-09", "N-050"]
     assert _sync106.Migration.dependencies == [("roadmap", "0105_sync_unsynced_merged_2026_11_30")]
+
+
+# ── 0107: مطابقةُ خمسة بنودٍ ببوّابة المالك بقراره (2026-12-02) ──
+
+_sync107 = importlib.import_module("roadmap.migrations.0107_sync_owner_reconcile_2026_12_02")
+
+_STAMP107 = "[2026-12-02]"
+
+
+def _item107(code: str, status: str, progress: int, **over: object) -> RoadmapItem:
+    fields: dict[str, object] = {
+        "status": status,
+        "progress": progress,
+        "note": "قديمة",
+        "title": "بندٌ اختباريّ",
+        "criterion": "معيارٌ اختباريّ",
+        "pr": "",
+    }
+    fields.update(over)
+    return RoadmapItem.objects.create(code=code, lane="quality", **fields)
+
+
+def _seed107() -> None:
+    _item107("CLN-16", "todo", 0)
+    _item107("REP-08", "doing", 60)
+    _item107("REP-09", "doing", 15)
+    _item107("REP-22", "todo", 0)
+    _item107("QCC-10", "doing", 50)
+
+
+def test_0107_applies_the_five_items_and_keeps_other_fields() -> None:
+    from datetime import date
+
+    _seed107()
+    assert _sync107.sync(RoadmapItem) == ["CLN-16", "REP-08", "REP-09", "REP-22", "QCC-10"]
+    expected = {
+        "CLN-16": ("deferred", 10),
+        "REP-08": ("doing", 0),
+        "REP-09": ("doing", 15),
+        "REP-22": ("doing", 25),
+        "QCC-10": ("doing", 50),
+    }
+    for code, (status, progress) in expected.items():
+        item = RoadmapItem.objects.get(code=code)
+        assert (item.status, item.progress) == (status, progress), code
+        assert item.criterion == "معيارٌ اختباريّ"
+        assert item.title == "بندٌ اختباريّ"
+        assert item.end_date != date(2026, 12, 2)
+    assert RoadmapItem.objects.get(code="REP-08").note.endswith(
+        f"{_STAMP107} قياس: git for-each-ref refs/heads = 379 فرعًا محليًّا "
+        "(324 في 11-26، والمعيار 70 ثم 40)؛ العدد يزيد، فالتقدّم 0% بقرار المالك."
+    )
+    assert RoadmapItem.objects.get(code="REP-09").note.endswith(
+        f"{_STAMP107} قياس: git worktree list = 108 أشجار (106 في 11-26)."
+    )
+
+
+def test_0107_runs_once_without_repeating_notes_and_noop_on_second_run() -> None:
+    _seed107()
+    _sync107.forwards(_Apps106, None)
+    _sync107.forwards(_Apps106, None)
+    assert _sync107.sync(RoadmapItem) == []
+    for item in RoadmapItem.objects.all():
+        assert item.note.count(_STAMP107) == 1, item.code
+    rep09 = RoadmapItem.objects.get(code="REP-09")
+    assert (rep09.status, rep09.progress) == ("doing", 15)
+
+
+def test_0107_item_edited_by_owner_is_left_untouched() -> None:
+    _seed107()
+    RoadmapItem.objects.filter(code="REP-08").update(progress=40)
+    RoadmapItem.objects.filter(code="QCC-10").update(status="todo")
+    changed = _sync107.sync(RoadmapItem)
+    assert "REP-08" not in changed
+    assert "QCC-10" not in changed
+    assert "CLN-16" in changed
+    rep08 = RoadmapItem.objects.get(code="REP-08")
+    assert (rep08.status, rep08.progress, rep08.note) == ("doing", 40, "قديمة")
+    qcc = RoadmapItem.objects.get(code="QCC-10")
+    assert (qcc.status, qcc.progress, qcc.note) == ("todo", 50, "قديمة")
+
+
+def test_0107_missing_item_is_skipped_without_error() -> None:
+    _item107("REP-22", "todo", 0)
+    assert _sync107.sync(RoadmapItem) == ["REP-22"]
+    assert RoadmapItem.objects.get(code="REP-22").status == "doing"
+
+
+def test_0107_forwards_noop_on_empty_db() -> None:
+    _sync107.forwards(_Apps106, None)
+    assert RoadmapItem.objects.count() == 0
+
+
+def test_0107_spec_codes_and_dependency_on_0106() -> None:
+    assert [s["code"] for s in _sync107.ITEMS] == ["CLN-16", "REP-08", "REP-09", "REP-22", "QCC-10"]
+    assert _sync107.Migration.dependencies == [("roadmap", "0106_sync_owner_closures_2026_12_01")]
