@@ -648,6 +648,48 @@ def test_the_element_helper_flattens_array_children():
     assert "h('div', { class: 'rm-lrows' }" in source
 
 
+def _roadmap_js_function(name: str, until: str) -> str:
+    """نصُّ دالّةٍ من roadmap.js من تعريفها حتى تعريف الدالّة التالية لها."""
+    import pathlib
+
+    source = pathlib.Path("static/js/roadmap.js").read_text(encoding="utf-8")
+    start = source.index(f"function {name}(")
+    return source[start : source.index(until, start)]
+
+
+def test_the_item_deep_link_opens_the_drawer_from_the_hash():
+    """/roadmap/#item=<الرمز> يفتح لوحةَ البند بالدالّة القائمة openDrawer، ويُقرأ الرمزُ بـdecodeURIComponent."""
+    import pathlib
+
+    source = pathlib.Path("static/js/roadmap.js").read_text(encoding="utf-8")
+
+    assert "function hashItem()" in source and "decodeURIComponent(m[1])" in source
+    assert "/^#item=(.+)$/" in source
+    # الرمزُ المجهولُ أو الجزءُ بصيغةٍ أخرى لا يفتح شيئاً: الفتحُ مشروطٌ بوجود البند في البيانات
+    opener = _roadmap_js_function("openFromHash", "function openDrawer(")
+    assert "S.items.some" in opener and "openDrawer(id)" in opener
+    # الصفحةُ تفتحه بعد تحميل البيانات، وتغيّرُ الجزء والصفحةُ مفتوحة يفتحه أيضاً
+    assert "renderAll();\n    openFromHash();" in source
+    assert "window.addEventListener('hashchange', openFromHash)" in source
+
+
+def test_opening_and_closing_the_drawer_writes_the_hash_with_replace_state():
+    """نقرُ البند يكتب #item=<الرمز> بـreplaceState (بلا سجلٍّ جديد ولا hashchange)، والإغلاقُ يزيله."""
+    import pathlib
+
+    source = pathlib.Path("static/js/roadmap.js").read_text(encoding="utf-8")
+
+    assert "history.replaceState(" in source
+    assert "setHashItem(id);" in _roadmap_js_function("openDrawer", "function openList(")
+    assert "clearHashItem();" in _roadmap_js_function("closeDrawer", "function openCreate(")
+    assert "clearHashItem()" in _roadmap_js_function("openList", "function closeDrawer(")
+    assert "clearHashItem()" in _roadmap_js_function("openCreate", "function listRow(")
+    # التعيينُ من الجزء يُقارَن قبل الكتابة، فلا يُكتب العنوانُ نفسه مرّتين
+    assert "if (location.hash !== want)" in _roadmap_js_function(
+        "setHashItem", "function clearHashItem("
+    )
+
+
 def test_no_roadmap_table_is_school_scoped():
     """وثيقةُ مطوّرٍ عن المنصّة: لا `school` في جداولها، فلا سياسةَ RLS تُطلب منها."""
     from django.apps import apps
