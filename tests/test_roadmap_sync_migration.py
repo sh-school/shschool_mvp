@@ -11240,3 +11240,87 @@ def test_0109_spec_codes_and_dependency_on_0108() -> None:
     assert _sync109.Migration.dependencies == [
         ("roadmap", "0108_sync_owner_command_closures_2026_12_02")
     ]
+
+
+# ── 0110: تسجيلُ نتيجة تقرير تصنيف التشفير في ملاحظة CLN-05 (2026-12-02) ──
+
+_sync110 = importlib.import_module("roadmap.migrations.0110_sync_cln05_report_note_2026_12_02")
+
+_RESULT110 = (
+    "[2026-12-02] نتيجة تقرير تصنيف التشفير على الإنتاج: لا قيمة غير مشفّرة ولا مشفّرة مرّتين "
+    "ولا مجهولة في حقول السجل الصحي وزيارات العيادة؛ لا حاجة إلى ترحيل."
+)
+
+
+def _item110(status: str = "done", progress: int = 100, **over: object) -> RoadmapItem:
+    from datetime import date
+
+    fields: dict[str, object] = {
+        "status": status,
+        "progress": progress,
+        "end_date": date(2026, 12, 1),
+        "gate": "owner",
+        "note": "قديمة",
+        "title": "بندٌ اختباريّ",
+        "criterion": "معيارٌ اختباريّ",
+        "pr": "#1590",
+    }
+    fields.update(over)
+    return RoadmapItem.objects.create(code="CLN-05", lane="ops", **fields)
+
+
+def test_0110_appends_the_result_line_once_to_done_item() -> None:
+    from datetime import date
+
+    _item110()
+    assert _sync110.sync(RoadmapItem) == ["CLN-05"]
+    item = RoadmapItem.objects.get(code="CLN-05")
+    assert item.note == f"قديمة\n{_RESULT110}"
+    assert item.note.count(_RESULT110) == 1
+    assert (item.status, item.progress) == ("done", 100)
+    assert item.end_date == date(2026, 12, 1)
+    assert (item.gate, item.pr) == ("owner", "#1590")
+    assert item.title == "بندٌ اختباريّ"
+    assert item.criterion == "معيارٌ اختباريّ"
+
+
+def test_0110_runs_once_and_noop_on_second_run() -> None:
+    _item110()
+    _sync110.forwards(_Apps106, None)
+    _sync110.forwards(_Apps106, None)
+    assert _sync110.sync(RoadmapItem) == []
+    item = RoadmapItem.objects.get(code="CLN-05")
+    assert item.note.count(_RESULT110) == 1
+    assert item.note.count(_sync110.NOTE_LINE) == 1
+
+
+def test_0110_item_whose_status_is_not_done_is_left_untouched() -> None:
+    for status in ("todo", "doing", "deferred"):
+        RoadmapItem.objects.filter(code="CLN-05").delete()
+        _item110(status=status, progress=0)
+        assert _sync110.sync(RoadmapItem) == [], status
+        item = RoadmapItem.objects.get(code="CLN-05")
+        assert (item.status, item.progress, item.note) == (status, 0, "قديمة"), status
+
+
+def test_0110_other_items_are_not_touched() -> None:
+    _item110()
+    RoadmapItem.objects.create(
+        code="N-076", lane="ops", status="done", progress=100, note="قديمة", title="بندٌ آخر"
+    )
+    _sync110.forwards(_Apps106, None)
+    other = RoadmapItem.objects.get(code="N-076")
+    assert (other.status, other.progress, other.note) == ("done", 100, "قديمة")
+
+
+def test_0110_missing_item_and_empty_db_are_noops() -> None:
+    _sync110.forwards(_Apps106, None)
+    assert RoadmapItem.objects.count() == 0
+    assert _sync110.sync(RoadmapItem) == []
+
+
+def test_0110_spec_codes_and_dependency_on_0109() -> None:
+    assert _sync110.CODE == "CLN-05"
+    assert _sync110.EXPECTED_STATUS == "done"
+    assert _sync110.NOTE_LINE == _RESULT110
+    assert _sync110.Migration.dependencies == [("roadmap", "0109_sync_n076_closed_2026_12_02")]
