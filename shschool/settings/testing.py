@@ -135,7 +135,12 @@ except ImportError:
 # استقرار الخطوة 1 (#1584) — الحقلُ خارج الكود والحالة ولا كاتبَ للعمود منذ نشرها.
 MIGRATION_LINTER_OPTIONS = {
     "ignore_name_contains": "delete_staffevaluation",
-    "ignore_name": ["0092_profile_drop_birth_date_column"],
+    # وكذلك تقليص Wing.supervisor (2 من 2): هجرة 0094 تحذف عمودَ `core_wing.supervisor_id` وهو الخطوة 2
+    # المقصودة بعد استقرار الخطوة 1 (#1589) — الحقلُ خارج الكود والحالة ولا كاتبَ للعمود منذ نشرها.
+    "ignore_name": [
+        "0092_profile_drop_birth_date_column",
+        "0094_wing_drop_supervisor_column",
+    ],
 }
 
 # مركزُ قيادة الجودة: الجمعُ الذاتيُّ عند قراءة لقطةٍ قديمة يُطلق خيطاً خلفيّاً — لا مكانَ له في اختبارٍ يقرأ الصفحة؛
