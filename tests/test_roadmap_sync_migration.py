@@ -11324,3 +11324,122 @@ def test_0110_spec_codes_and_dependency_on_0109() -> None:
     assert _sync110.EXPECTED_STATUS == "done"
     assert _sync110.NOTE_LINE == _RESULT110
     assert _sync110.Migration.dependencies == [("roadmap", "0109_sync_n076_closed_2026_12_02")]
+
+
+# ── 0111: ملاحظاتُ N-183 وN-176 وWNG-01 وأرقامُ طلباتها (2026-12-03) ──
+
+_sync111 = importlib.import_module("roadmap.migrations.0111_sync_wings_deputies_notes_2026_12_03")
+
+
+def _item111(code: str, status: str = "done", progress: int = 100, **over: object) -> RoadmapItem:
+    from datetime import date
+
+    fields: dict[str, object] = {
+        "status": status,
+        "progress": progress,
+        "start_date": date(2026, 11, 20),
+        "end_date": date(2026, 12, 2),
+        "gate": "owner",
+        "note": "قديمة",
+        "title": "بندٌ اختباريّ",
+        "criterion": "معيارٌ اختباريّ",
+        "pr": "#1580",
+    }
+    fields.update(over)
+    return RoadmapItem.objects.create(code=code, lane="ops", **fields)
+
+
+def _line111(code: str) -> str:
+    return next(f"{_sync111.STAMP} {text}" for c, _prs, text in _sync111.ITEMS if c == code)
+
+
+def test_0111_appends_each_note_once_and_adds_missing_pr_tokens() -> None:
+    from datetime import date
+
+    _item111("N-176", pr="#1590")
+    assert _sync111.sync(RoadmapItem) == ["N-176"]
+    item = RoadmapItem.objects.get(code="N-176")
+    assert item.note == f"قديمة\n{_line111('N-176')}"
+    assert item.note.count(_line111("N-176")) == 1
+    assert item.pr == "#1590 #1591"
+    assert (item.status, item.progress) == ("done", 100)
+    assert (item.start_date, item.end_date) == (date(2026, 11, 20), date(2026, 12, 2))
+    assert (item.gate, item.title, item.criterion) == ("owner", "بندٌ اختباريّ", "معيارٌ اختباريّ")
+
+
+def test_0111_runs_once_and_noop_on_second_run() -> None:
+    _item111("N-183", pr="#1590")
+    _item111("WNG-01", pr="#1580 #1589 #1592")
+    _sync111.forwards(_Apps106, None)
+    _sync111.forwards(_Apps106, None)
+    assert _sync111.sync(RoadmapItem) == []
+    for code, prs in (("N-183", "#1590"), ("WNG-01", "#1580 #1589 #1592")):
+        item = RoadmapItem.objects.get(code=code)
+        assert item.note.count(_line111(code)) == 1, code
+        assert item.pr == prs, code
+
+
+def test_0111_wng01_gets_all_three_pr_tokens_once() -> None:
+    _item111("WNG-01", pr="#1580")
+    assert _sync111.sync(RoadmapItem) == ["WNG-01"]
+    item = RoadmapItem.objects.get(code="WNG-01")
+    assert item.pr == "#1580 #1589 #1592"
+    assert item.note.count(_line111("WNG-01")) == 1
+    assert "#1580" in _line111("WNG-01") and "2bec16e" in _line111("WNG-01")
+
+
+def test_0111_item_not_done_or_below_100_is_left_untouched() -> None:
+    cases = (("todo", 0), ("doing", 90), ("done", 95), ("deferred", 100))
+    for status, progress in cases:
+        RoadmapItem.objects.all().delete()
+        _item111("N-183", status=status, progress=progress, pr="#1580")
+        assert _sync111.sync(RoadmapItem) == [], (status, progress)
+        item = RoadmapItem.objects.get(code="N-183")
+        assert (item.status, item.progress, item.note, item.pr) == (
+            status,
+            progress,
+            "قديمة",
+            "#1580",
+        ), (status, progress)
+
+
+def test_0111_leaves_status_progress_dates_and_gate_as_they_are() -> None:
+    from datetime import date
+
+    _item111("N-176", pr="#1590")
+    _sync111.forwards(_Apps106, None)
+    item = RoadmapItem.objects.get(code="N-176")
+    assert (item.status, item.progress) == ("done", 100)
+    assert (item.start_date, item.end_date, item.gate) == (
+        date(2026, 11, 20),
+        date(2026, 12, 2),
+        "owner",
+    )
+
+
+def test_0111_other_items_are_not_touched() -> None:
+    _item111("N-183", pr="#1590")
+    _item111("CLN-05", pr="#1590")
+    _sync111.forwards(_Apps106, None)
+    other = RoadmapItem.objects.get(code="CLN-05")
+    assert (other.status, other.progress, other.note, other.pr) == (
+        "done",
+        100,
+        "قديمة",
+        "#1590",
+    )
+
+
+def test_0111_missing_items_and_empty_db_are_noops() -> None:
+    _sync111.forwards(_Apps106, None)
+    assert RoadmapItem.objects.count() == 0
+    assert _sync111.sync(RoadmapItem) == []
+
+
+def test_0111_spec_codes_and_dependency_on_0110() -> None:
+    assert [code for code, _prs, _text in _sync111.ITEMS] == ["N-183", "N-176", "WNG-01"]
+    assert _sync111.EXPECTED_STATUS == "done"
+    assert _sync111.EXPECTED_PROGRESS == 100
+    assert _sync111.Migration.dependencies == [
+        ("roadmap", "0110_sync_cln05_report_note_2026_12_02")
+    ]
