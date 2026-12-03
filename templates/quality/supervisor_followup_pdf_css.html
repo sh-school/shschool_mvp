@@ -120,6 +120,13 @@ thead { display: table-header-group; }
 [data-form="40"] #items col[data-w="goal"] { width: 33%; }
 [data-form="40"] #items col[data-w="text"] { width: 36%; }
 [data-form="40"] #items col[data-w="rating"] { width: 13%; }
+/* نموذج 28: صفُّ التوقيعين ثمّ خانتاهما تحتهما */
+#sign-stacked { page-break-inside: avoid; }
+#sign-stacked td { height: 7mm; text-align: center; }
 [data-footnote] { margin-top: 1.5mm; }
+/* استمارتا النائبين: التاريخُ في سطرٍ واحد، وعمودُه يتّسع على حساب عمود الاسم */
+[data-form="28"] #who col:nth-child(2), [data-form="41"] #who col:nth-child(2) { width: 26.5%; }
+[data-form="28"] #who col:nth-child(6), [data-form="41"] #who col:nth-child(6) { width: 14%; }
+[data-form="28"] #who [data-date], [data-form="41"] #who [data-date] { white-space: nowrap; padding: 0 0.5mm; }
 /* ختمُ التوقيع بالاسم وحدَه، كاستمارة الزيارة */
 .e-sign { border: 0.6pt solid {% brand_color "FORM_BAND" %}; padding: 0 1mm; text-align: center; font-size: 9pt; line-height: 4mm; }

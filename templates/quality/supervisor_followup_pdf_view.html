@@ -6,7 +6,12 @@
 {% block main_class %}{% page_layout "detail" %}{% endblock %}
 
 {% block breadcrumbs %}
+{% if form.leadership and not can_manage %}
+{% url 'supervisor_followup_list' as own_url %}
+{% include "components/breadcrumbs.html" with parent_url=own_url parent_label="متابعاتي" current="نسخة PDF" %}
+{% else %}
 {% include "components/breadcrumbs.html" with parent_url=form.list_url parent_label=form.section_title current="نسخة PDF" %}
+{% endif %}
 {% endblock %}
 
 {% block content %}

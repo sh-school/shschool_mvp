@@ -1733,6 +1733,17 @@
   "not_inherited_by": []
  },
  {
+  "key": "quality.leadership_followup",
+  "label": "متابعةُ أداء القيادة العليا (إنشاءٌ وتعديل)",
+  "roles": [
+   "principal"
+  ],
+  "scope": "المدرسة",
+  "basis": "قرارُ المالك: استمارتا النائبين للمدير وحدَه (W-20261203-001)",
+  "grant": null,
+  "not_inherited_by": []
+ },
+ {
   "key": "quality.followup_manage",
   "label": "بوّابةُ إدارة المتابعات (ثمّ تُقصر على قسم الاستمارة)",
   "roles": [

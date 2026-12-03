@@ -48,21 +48,18 @@ def test_the_menu_lists_the_three_sections_and_two_direct_items_in_order():
     assert labels == ["القيادة العليا", "الكادر الأكاديمي", "الكادر الإداري"]
     items = re.findall(r'role="menuitem" aria-disabled="true">(.*?)<span', menu)
     assert items == [
-        "النائب الإداري",
-        "النائب الأكاديمي",
         "الزيارات الصفية",
         "البحث العلمي",
         "الحصص التبادلية",
         "الحصص المكتبية",
         "حصص المختبرات",
-        "الأقسام الإدارية",
         "الخطط المدرسية",
         "متابعات الوزارة",
         "الأقسام الإدارية",
     ]
     assert menu.rindex("الخطط المدرسية") > menu.rindex("فني تقنية المعلومات")
-    # «الأقسام الإدارية» تظهر مرّتين: في «الكادر الإداري» وبندٍ مباشرٍ بعد «متابعات الوزارة»
-    assert menu.count("الأقسام الإدارية") == 2
+    # «الأقسام الإدارية» بندٌ واحدٌ مباشرٌ بعد «متابعات الوزارة» (حُذف من «الكادر الإداري»)
+    assert menu.count("الأقسام الإدارية") == 1
     assert menu.rindex("الأقسام الإدارية") > menu.rindex("متابعات الوزارة")
 
 
@@ -95,9 +92,19 @@ def test_only_the_ready_follow_up_forms_are_gated_links_and_the_rest_say_they_ar
         for query, label in items
     ]
     assert all(menu.count(link) == 1 for link in links)
-    assert menu.count("<a ") == 14 and menu.count("href") == 14 and "onclick" not in menu
+    leadership = [
+        '{% if request.user|can_open:"supervisor_followup_list" %}'
+        "<a href=\"{% url 'supervisor_followup_list' %}?form=" + code + '" '
+        'role="menuitem">' + label + "</a>{% endif %}"
+        for code, label in (("28", "النائب الإداري"), ("41", "النائب الأكاديمي"))
+    ]
+    assert all(menu.count(link) == 1 for link in leadership)
+    # القسمُ كلُّه (العنوانُ والبندان) خلف قدرة المدير
+    guard = menu.index('{% if request.user|has_capability:"quality.leadership_followup" %}')
+    assert guard < menu.index("القيادة العليا") < menu.index(leadership[0])
+    assert menu.count("<a ") == 16 and menu.count("href") == 16 and "onclick" not in menu
     assert "style=" not in menu
-    assert menu.count('<span class="sr-only"> — قريبًا</span>') == 11
+    assert menu.count('<span class="sr-only"> — قريبًا</span>') == 8
     # ترتيبُ الروابط كترتيب البنود التي حلّت محلَّها
     positions = [menu.index(link) for link in links]
     assert positions == sorted(positions)
