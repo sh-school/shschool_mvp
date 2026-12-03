@@ -71,11 +71,14 @@
 {% section_card "مؤشرات المتابعة" icon="checklist" flush=True %}
   <div class="table-wrap table-wrap-scroll">
     <table class="table" data-no-sort>
+      {# المقسّمةُ (28) بلا صفِّ عنوانٍ عامّ: رؤوسُ أقسامها وحدَها كالورقة #}
+      {% if not form.sectioned %}
       <thead><tr>{% if form.number_mode != "none" %}<th>م</th>{% endif %}{% if form.merged_groups %}<th>{{ form.group_header }}</th>{% endif %}{% if form.goal_header %}<th class="supfu-wide">{{ form.goal_header }}</th>{% endif %}<th class="supfu-wide">{{ form.text_header }}</th><th>{{ form.task_header }}</th>{% if form.has_notes %}<th class="supfu-wide">{{ form.notes_header }}</th>{% endif %}</tr></thead>
+      {% endif %}
       <tbody>
         {% for number, text, score, evidence, cell in rows %}
         {% if form.sectioned and cell.label %}
-        <tr data-plain-head><th>م</th><th scope="colgroup">{{ cell.label }}</th><th>{{ form.task_header }}</th><th>{{ form.notes_header }}</th></tr>
+        <tr data-plain-head><th>م</th><th scope="colgroup" class="supfu-wide">{{ cell.label }}</th><th>{{ form.task_header }}</th><th class="supfu-wide">{{ form.notes_header }}</th></tr>
         {% endif %}
         <tr>
           {% if form.number_mode == "item" %}<td>{% if form.sectioned %}{{ cell.no }}{% else %}{{ number }}{% endif %}</td>{% endif %}

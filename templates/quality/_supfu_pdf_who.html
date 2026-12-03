@@ -6,7 +6,7 @@
     <tr>
       <th scope="row">اسم {{ form.staff_noun }}</th><td data-mid>{{ followup.supervisor.full_name }}</td>
       <th scope="row">اليوم</th><td data-mid>{{ followup.follow_date|date:"l" }}</td>
-      <th scope="row">التاريخ</th><td data-mid>{{ followup.follow_date|date:"Y/m/d" }}</td>
+      <th scope="row">التاريخ</th><td data-mid data-date>{{ followup.follow_date|date:"Y/m/d" }}</td>
     </tr>
   </tbody>
 </table>

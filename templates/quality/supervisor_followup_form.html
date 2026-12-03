@@ -72,6 +72,8 @@
   {% section_card "مؤشرات المتابعة" icon="checklist" flush=True %}
     <div class="table-wrap table-wrap-scroll">
       <table class="table" data-no-sort>
+        {# المقسّمةُ (28) بلا صفِّ عنوانٍ عامّ: رؤوسُ أقسامها وحدَها كالورقة #}
+        {% if not form.sectioned %}
         <thead>
           <tr data-plain-head>
             {% if form.number_mode != "none" %}<th rowspan="2">م</th>{% endif %}
@@ -83,10 +85,12 @@
           </tr>
           <tr data-plain-head>{% for value, label in ratings %}<th>{{ label }}</th>{% endfor %}</tr>
         </thead>
+        {% endif %}
         <tbody>
           {% for number, text, rating, note, evidence, cell in rows %}
           {% if form.sectioned and cell.label %}
-          <tr data-plain-head><th>م</th><th scope="colgroup">{{ cell.label }}</th><th scope="colgroup" colspan="{{ ratings|length }}">{{ form.task_header }}</th><th>{{ form.notes_header }}</th></tr>
+          <tr data-plain-head><th rowspan="2">م</th><th rowspan="2" scope="colgroup" class="supfu-wide">{{ cell.label }}</th><th scope="colgroup" colspan="{{ ratings|length }}">{{ form.task_header }}</th><th rowspan="2" class="supfu-wide">{{ form.notes_header }}</th></tr>
+          <tr data-plain-head>{% for value, label in ratings %}<th>{{ label }}</th>{% endfor %}</tr>
           {% endif %}
           <tr>
             {% if form.number_mode == "item" %}<td>{% if form.sectioned %}{{ cell.no }}{% else %}{{ number }}{% endif %}</td>{% endif %}

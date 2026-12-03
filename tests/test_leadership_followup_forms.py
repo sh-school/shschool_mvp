@@ -160,6 +160,29 @@ def test_the_sheet_matches_its_paper_in_at_most_two_pages(
     assert len(weasyprint.HTML(string=_inject_fonts(html)).render().pages) <= 2
 
 
+def test_the_sectioned_screens_show_only_the_seven_section_header_rows(client_as, vice, principal):
+    boss, pk = client_as(principal), uuid.uuid4()
+    assert _save(boss, pk, vice, "28").status_code == 302
+    groups = FORMS["28"].groups
+    for name in ("edit", "detail"):
+        page = boss.get(_url(name, pk)).content.decode()
+        start = page.index(groups[0].label)
+        table = page[page.rindex("<table", 0, start) : page.index("</table>", start)]
+        # لا صفَّ عنوانٍ عامّ فوق المؤشّرات: رؤوسُ الأقسام السبعة وحدَها
+        assert "<thead" not in table
+        assert table.count(">متابعة تنفيذ المهام</th>") == 7
+        assert all(group.label in table for group in groups)
+
+
+@pytest.mark.parametrize("code", ["28", "41"])
+def test_the_printed_date_stays_on_one_line(client_as, school, vice, deputy, principal, code):
+    person, pk = (vice if code == "28" else deputy), uuid.uuid4()
+    assert _save(client_as(principal), pk, person, code).status_code == 302
+    html = render_sheet_html(school, selectors.get_follow_up(school, pk))
+    assert "<td data-mid data-date>" in html
+    assert f'[data-form="{code}"] #who [data-date]' in html
+
+
 def test_only_the_principal_sees_the_senior_leadership_menu(client_as, vice, deputy, principal):
     def page(user):
         return client_as(user).get(reverse("supervisor_followup_list")).content.decode()
