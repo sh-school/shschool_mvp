@@ -41,10 +41,11 @@
 {% if followup.status == "draft" %}<p data-draft>مسودة</p>{% endif %}
 <div data-title>
   <h1>{{ form.title }}</h1>
+  {% if form.has_month %}<p>شهر {% if form.sectioned %}({{ followup.follow_date|date:"F Y" }}){% else %}{{ followup.follow_date|date:"F Y" }}{% endif %}</p>{% endif %}
   {% if form.has_year %}<p>العام الأكاديمي <bdi dir="ltr">{{ year|slice:":4" }} / {{ year|slice:"-4:" }}</bdi></p>{% endif %}
 </div>
 
-{% if form.academic %}{% include "quality/pdf/_supfu_pdf_academic.html" %}{% else %}
+{% if form.leadership %}{% include "quality/pdf/_supfu_pdf_leadership.html" %}{% elif form.academic %}{% include "quality/pdf/_supfu_pdf_academic.html" %}{% else %}
 {% if form.who_first %}{% include "quality/_supfu_pdf_who.html" %}{% endif %}
 
 {% include "quality/pdf/_supfu_pdf_previous.html" %}

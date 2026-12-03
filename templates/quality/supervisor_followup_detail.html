@@ -5,13 +5,18 @@
 {% block main_class %}{% page_layout "detail" %}{% endblock %}
 
 {% block breadcrumbs %}
+{% if form.leadership and not can_manage %}
+{% url 'supervisor_followup_list' as own_url %}
+{% include "components/breadcrumbs.html" with parent_url=own_url parent_label="متابعاتي" current="عرض المتابعة" %}
+{% else %}
 {% include "components/breadcrumbs.html" with parent_url=form.list_url parent_label=form.section_title current="عرض المتابعة" %}
+{% endif %}
 {% endblock %}
 
 {% block content %}
 <div data-draft-clear="{{ draft_clear }}"></div>
 {% page_header form.title icon="observation" %}
-  <a href="{% url 'supervisor_followup_list' %}?form={{ form.code }}" class="btn-secondary btn-sm">← رجوع</a>
+  <a href="{% url 'supervisor_followup_list' %}{% if can_manage or not form.leadership %}?form={{ form.code }}{% endif %}" class="btn-secondary btn-sm">← رجوع</a>
   <a href="{% url 'supervisor_followup_pdf_view' followup.pk %}" class="btn-secondary btn-sm">طباعة / PDF</a>
   {% if can_manage and not followup.is_locked %}<a href="{% url 'supervisor_followup_edit' followup.pk %}" class="btn-primary btn-sm">تعديل</a>{% endif %}
 {% endpage_header %}
@@ -56,6 +61,7 @@
     <p>المتابِع: <b>{{ followup.follower.full_name }}</b></p>
     <p>اليوم: <b>{{ followup.follow_date|date:"l" }}</b></p>
     <p>التاريخ: <b>{{ followup.follow_date|date:"Y-m-d" }}</b></p>
+    {% if form.has_month %}<p>شهر: <b>{{ followup.follow_date|date:"F Y" }}</b></p>{% endif %}
     <p>الحالة: <b>{{ followup.get_status_display }}</b></p>
     {% if followup.sent_at %}<p>تاريخ الإرسال: <b>{{ followup.sent_at|date:"Y-m-d" }}</b></p>{% endif %}
     {% if followup.acknowledged_at %}<p>تاريخ الإقرار: <b>{{ followup.acknowledged_at|date:"Y-m-d" }}</b></p>{% endif %}
@@ -65,12 +71,18 @@
 {% section_card "مؤشرات المتابعة" icon="checklist" flush=True %}
   <div class="table-wrap table-wrap-scroll">
     <table class="table" data-no-sort>
-      <thead><tr>{% if form.number_mode != "none" %}<th>م</th>{% endif %}{% if form.groups %}<th>{{ form.group_header }}</th>{% endif %}{% if form.goal_header %}<th class="supfu-wide">{{ form.goal_header }}</th>{% endif %}<th class="supfu-wide">{{ form.text_header }}</th><th>{{ form.task_header }}</th>{% if form.has_notes %}<th class="supfu-wide">{{ form.notes_header }}</th>{% endif %}</tr></thead>
+      {# المقسّمةُ (28) بلا صفِّ عنوانٍ عامّ: رؤوسُ أقسامها وحدَها كالورقة #}
+      {% if not form.sectioned %}
+      <thead><tr>{% if form.number_mode != "none" %}<th>م</th>{% endif %}{% if form.merged_groups %}<th>{{ form.group_header }}</th>{% endif %}{% if form.goal_header %}<th class="supfu-wide">{{ form.goal_header }}</th>{% endif %}<th class="supfu-wide">{{ form.text_header }}</th><th>{{ form.task_header }}</th>{% if form.has_notes %}<th class="supfu-wide">{{ form.notes_header }}</th>{% endif %}</tr></thead>
+      {% endif %}
       <tbody>
         {% for number, text, score, evidence, cell in rows %}
+        {% if form.sectioned and cell.label %}
+        <tr data-plain-head><th>م</th><th scope="colgroup" class="supfu-wide">{{ cell.label }}</th><th>{{ form.task_header }}</th><th class="supfu-wide">{{ form.notes_header }}</th></tr>
+        {% endif %}
         <tr>
-          {% if form.number_mode == "item" %}<td>{{ number }}</td>{% endif %}
-          {% if cell %}
+          {% if form.number_mode == "item" %}<td>{% if form.sectioned %}{{ cell.no }}{% else %}{{ number }}{% endif %}</td>{% endif %}
+          {% if cell and not form.sectioned %}
             {% if form.number_mode == "group" %}<td rowspan="{{ cell.span }}">{{ cell.no }}</td>{% endif %}
             <td rowspan="{{ cell.span }}">{{ cell.label }}</td>
             {% if form.goal_header %}<td rowspan="{{ cell.span }}">{{ cell.goal }}</td>{% endif %}

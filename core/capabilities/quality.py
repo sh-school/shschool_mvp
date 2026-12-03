@@ -53,6 +53,12 @@ def quality_capabilities(shared: Shared) -> list[Capability]:
             basis="قرارُ المالك: الأكاديميّةُ للمدير والنائب الأكاديميّ (W-20261128-009)",
         ),
         _cap(
+            "quality.leadership_followup",
+            "متابعةُ أداء القيادة العليا (إنشاءٌ وتعديل)",
+            P.LEADERSHIP_FOLLOWUP_MANAGE,
+            basis="قرارُ المالك: استمارتا النائبين للمدير وحدَه (W-20261203-001)",
+        ),
+        _cap(
             "quality.followup_manage",
             "بوّابةُ إدارة المتابعات (ثمّ تُقصر على قسم الاستمارة)",
             P.SUPERVISOR_FOLLOWUP_MANAGE | P.ACADEMIC_FOLLOWUP_MANAGE,
