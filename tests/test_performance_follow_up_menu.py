@@ -55,12 +55,10 @@ def test_the_menu_lists_the_three_sections_and_two_direct_items_in_order():
         "حصص المختبرات",
         "الخطط المدرسية",
         "متابعات الوزارة",
-        "الأقسام الإدارية",
     ]
     assert menu.rindex("الخطط المدرسية") > menu.rindex("فني تقنية المعلومات")
-    # «الأقسام الإدارية» بندٌ واحدٌ مباشرٌ بعد «متابعات الوزارة» (حُذف من «الكادر الإداري»)
-    assert menu.count("الأقسام الإدارية") == 1
-    assert menu.rindex("الأقسام الإدارية") > menu.rindex("متابعات الوزارة")
+    # «الأقسام الإدارية» حُذف من القائمة كلّها (أمر المالك 2026-12-03، استكمالًا لحذفه من «الكادر الإداري»)
+    assert menu.count("الأقسام الإدارية") == 0
 
 
 def test_only_the_ready_follow_up_forms_are_gated_links_and_the_rest_say_they_are_coming():
@@ -104,7 +102,7 @@ def test_only_the_ready_follow_up_forms_are_gated_links_and_the_rest_say_they_ar
     assert guard < menu.index("القيادة العليا") < menu.index(leadership[0])
     assert menu.count("<a ") == 16 and menu.count("href") == 16 and "onclick" not in menu
     assert "style=" not in menu
-    assert menu.count('<span class="sr-only"> — قريبًا</span>') == 8
+    assert menu.count('<span class="sr-only"> — قريبًا</span>') == 7
     # ترتيبُ الروابط كترتيب البنود التي حلّت محلَّها
     positions = [menu.index(link) for link in links]
     assert positions == sorted(positions)
