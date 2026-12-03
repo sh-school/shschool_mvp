@@ -39,6 +39,27 @@
 {% endsection_card %}
 {% endif %}
 
+{% if own and can_manage %}
+{% section_card "متابعاتي" icon="document" flush=True %}
+  <div class="table-wrap table-wrap-scroll">
+    <table class="table" data-no-sort>
+      <thead><tr><th>التاريخ</th><th class="supfu-wide">الاستمارة</th><th>المتابِع</th><th>الحالة</th><th>إجراء</th></tr></thead>
+      <tbody>
+        {% for item in own %}
+        <tr>
+          <td>{{ item.follow_date|date:"Y-m-d" }}</td>
+          <td>{{ item.form.title }}</td>
+          <td>{{ item.follower.full_name }}</td>
+          <td>{{ item.get_status_display }}</td>
+          <td><a class="btn-secondary btn-sm" href="{% url 'supervisor_followup_detail' item.pk %}">عرض</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endsection_card %}
+{% endif %}
+
 {% section_card "المتابعات" icon="document" flush=True %}
   <div class="table-wrap table-wrap-scroll">
     <table class="table" data-no-sort>

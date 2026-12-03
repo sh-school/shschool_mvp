@@ -55,16 +55,36 @@ class FollowUpForm:
     sign_staff: str = "توقيع الموظف"  # الفارغُ: ورقةٌ بلا توقيع (نموذج 40)
     sign_follower: str = "اعتماد المسؤول المباشر"
     footnote: str = ""  # «تنويه» أسفل الورقة: نصٌّ فقط
+    # ── «متابعة أداء القيادة العليا» (28 و41) ──
+    leadership: bool = False
+    sectioned: bool = False  # لكلّ مجالٍ صفُّ رأسٍ وترقيمٌ من 1 (نموذج 28)
+    has_month: bool = False  # سطرُ «شهر» تحت العنوان من تاريخ المتابعة
+
+    @property
+    def section(self) -> str:
+        """قسمُ الاستمارة: عليه الحصرُ في الخادم (admin أو academic أو leadership)."""
+        if self.leadership:
+            return "leadership"
+        return "academic" if self.academic else "admin"
 
     @property
     def section_title(self) -> str:
-        return "متابعة الأداء الأكاديمي" if self.academic else "متابعة الأداء الإداري"
+        return {
+            "admin": "متابعة الأداء الإداري",
+            "academic": "متابعة الأداء الأكاديمي",
+            "leadership": "متابعة أداء القيادة العليا",
+        }[self.section]
+
+    @property
+    def merged_groups(self) -> bool:
+        """عمودُ «المجال» المدمج رأسياً (لا صفوفُ الأقسام)."""
+        return bool(self.groups) and not self.sectioned
 
     @property
     def list_url(self) -> str:
         """رابطُ القائمة في مسار التنقّل (الإداريّةُ كما كانت بلا وسيط)."""
         base = "/quality/supervisor-follow-ups/"
-        return f"{base}?form={self.code}" if self.academic else base
+        return base if self.section == "admin" else f"{base}?form={self.code}"
 
     @property
     def has_notes(self) -> bool:

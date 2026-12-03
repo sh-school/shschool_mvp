@@ -48,13 +48,19 @@ def get_form(code: str) -> FollowUpForm:
     return found
 
 
-#: قدرةُ إنشاء المتابعة وتعديلها لكلّ قسم — لا تتقاطع (المديرُ يحمل القدرتين).
-MANAGE_ADMIN = "quality.supervisor_followup"
-MANAGE_ACADEMIC = "quality.academic_followup"
+#: قدرةُ إنشاء المتابعة وتعديلها لكلّ قسم (المديرُ يحمل الثلاث، والقيادةُ العليا له وحدَه).
+MANAGE_BY_SECTION: dict[str, str] = {
+    "admin": "quality.supervisor_followup",
+    "academic": "quality.academic_followup",
+    "leadership": "quality.leadership_followup",
+}
 
 
 def can_manage_form(user: CustomUser, form: FollowUpForm) -> bool:
-    return has_capability(user, MANAGE_ACADEMIC if form.academic else MANAGE_ADMIN)
+    # لا يدير نائبٌ استمارةً عن نفسه ولو كُلِّف بأعباء المدير (الإنابةُ تنقل القدرة).
+    if form.leadership and user.get_role() == form.role:
+        return False
+    return has_capability(user, MANAGE_BY_SECTION[form.section])
 
 
 def require_manage(user: CustomUser, form: FollowUpForm) -> None:
@@ -74,8 +80,8 @@ def target_form(school: School, pk: uuid.UUID, posted_code: str) -> FollowUpForm
 
 
 def visible_statuses(form: FollowUpForm) -> tuple[str, ...]:
-    """ما يقرؤه الموظّفُ المُتابَع: الأكاديميّةُ المُرسلةُ وحدَها، والإداريّةُ كما كانت."""
-    return ("sent", "acknowledged") if form.academic else FINAL_STATUSES
+    """ما يقرؤه الموظّفُ المُتابَع: الإداريّةُ كما كانت، وغيرُها المُرسلةُ وحدَها."""
+    return FINAL_STATUSES if form.section == "admin" else ("sent", "acknowledged")
 
 
 def department_name(school: School, user: CustomUser, form: FollowUpForm) -> str:
@@ -94,13 +100,29 @@ def department_name(school: School, user: CustomUser, form: FollowUpForm) -> str
 
 
 def group_cells(form: FollowUpForm) -> dict[int, dict[str, Any]]:
-    """رقمُ أوّل مؤشرٍ في كلّ مجال ← خليّتُه المدمجة (النصُّ ونصُّ المؤشر ورقمُه وامتدادُه)."""
+    """رقمُ أوّل مؤشرٍ في كلّ مجال ← خليّتُه المدمجة (النصُّ ونصُّ المؤشر ورقمُه وامتدادُه).
+
+    وفي الاستمارة ذات الأقسام (28): لكلّ مؤشرٍ رقمُه داخل قسمه، وعنوانُ القسم عند أوّله وحدَه.
+    """
+    if form.sectioned:
+        return _section_cells(form)
     cells: dict[int, dict[str, Any]] = {}
     first = 1
     for order, group in enumerate(form.groups, start=1):
         span = len(group.items)
         cells[first] = {"label": group.label, "goal": group.goal, "no": order, "span": span}
         first += span
+    return cells
+
+
+def _section_cells(form: FollowUpForm) -> dict[int, dict[str, Any]]:
+    """العرضُ وحدَه يعيد الترقيم؛ والرقمُ المخزَّنُ متسلسل."""
+    cells: dict[int, dict[str, Any]] = {}
+    number = 0
+    for group in form.groups:
+        for local in range(1, len(group.items) + 1):
+            number += 1
+            cells[number] = {"label": group.label if local == 1 else "", "no": local}
     return cells
 
 
@@ -280,12 +302,13 @@ def list_context(school: School, *, user: CustomUser, code: str = "") -> dict[st
     """قائمةُ المدير لاستمارةٍ واحدة: كلُّ موظّفٍ وآخرُ متابعةٍ له ثمّ متابعاتُها؛ وللموظّف متابعاتُه وحدَها."""
     rows = follow_ups(school).order_by("-follow_date", "-created_at")
     manageable = [f for f in FORMS.values() if can_manage_form(user, f)]
+    # متابعاتُه هو من استماراتٍ لا يديرها — ولو كان يدير قسماً آخر (النائبان).
+    mine = [
+        item
+        for item in rows.filter(supervisor=user, status__in=FINAL_STATUSES)
+        if item.status in visible_statuses(item.form) and item.form not in manageable
+    ]
     if not manageable:
-        mine = [
-            item
-            for item in rows.filter(supervisor=user, status__in=FINAL_STATUSES)
-            if item.status in visible_statuses(item.form)
-        ]
         # عنوانُ القائمة من استمارة أحدث متابعاته، وإلا فمن دوره.
         if mine:
             form = mine[0].form
@@ -304,7 +327,8 @@ def list_context(school: School, *, user: CustomUser, code: str = "") -> dict[st
     return {
         "can_manage": True,
         "form": form,
-        "forms": [f for f in manageable if f.academic == form.academic],
+        "forms": [f for f in manageable if f.section == form.section],
+        "own": mine,
         "history": history,
         "supervisor_rows": [(person, latest.get(person.pk)) for person in staff],
     }

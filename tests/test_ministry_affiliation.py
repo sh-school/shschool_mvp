@@ -32,6 +32,7 @@ REFERENCE_USES = {
     "core/management/commands/seed_academic_calendar.py": "تعليقٌ يصف مصدرَ تقويم الوزارة",
     "quality/supervisor_followup_indicators.py": "نصُّ مؤشّرٍ حرفيٌّ من ورقة استمارة المتابعة",
     "quality/supervisor_followup_academic.py": "نصُّ مؤشّرٍ حرفيٌّ من ورقة استمارة المتابعة",
+    "quality/supervisor_followup_leadership.py": "نصُّ مؤشّرٍ حرفيٌّ من ورقة استمارة المتابعة",
 }
 #: الوحدةُ المركزيّةُ نفسُها.
 SOURCE = "core/ministry.py"

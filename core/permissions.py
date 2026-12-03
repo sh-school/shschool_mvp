@@ -268,6 +268,8 @@ QUALITY_MANAGE = {"principal", "vice_admin", "vice_academic"}
 SUPERVISOR_FOLLOWUP_MANAGE = {"principal", "vice_admin"}
 # متابعةُ الأداء الأكاديميّ (W-20261128-009): لا تتقاطع مع الإداريّة إلا في المدير.
 ACADEMIC_FOLLOWUP_MANAGE = {"principal", "vice_academic"}
+# متابعةُ أداء القيادة العليا (استمارتا النائبين 28 و41): للمدير وحدَه.
+LEADERSHIP_FOLLOWUP_MANAGE = {"principal"}
 
 # ── الإشراف على أداء المعلّم (الملاحظة الصفّية) ──────────────────────
 # من يُجري الزيارة الإشرافية (الزائر)

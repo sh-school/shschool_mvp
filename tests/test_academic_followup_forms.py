@@ -27,7 +27,7 @@ ACADEMIC = {
     "40": ("coordinator", 22),
     "43": ("academic_advisor", 6),
 }
-ADMIN_CODES = [c for c, f in FORMS.items() if not f.academic]
+ADMIN_CODES = [c for c, f in FORMS.items() if f.section == "admin"]
 
 
 @pytest.fixture

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from .supervisor_followup_academic import ACADEMIC_FORMS
 from .supervisor_followup_definition import FollowUpForm
+from .supervisor_followup_leadership import LEADERSHIP_FORMS
 
 INDICATORS: tuple[tuple[int, str], ...] = (
     (1, "حصر الغياب اليومي للطلاب وتوثيقه وإدخاله إلكترونيًا على نظام الغياب"),
@@ -330,6 +331,7 @@ FORMS: dict[str, FollowUpForm] = {
             compact=True,
         ),
         *ACADEMIC_FORMS,
+        *LEADERSHIP_FORMS,
     )
 }
 
