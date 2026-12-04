@@ -1,0 +1,99 @@
+{% extends "base/base.html" %}
+{% load static ui %}
+{% block extra_js %}<script src="{% static 'js/ministry-followup.js' %}" defer></script>{% endblock %}
+{% block title %}{% if followup %}تعديل متابعة وزارية{% else %}متابعة وزارية جديدة{% endif %}{% endblock %}
+{% block main_class %}{% page_layout "form" %}{% endblock %}
+
+{% block breadcrumbs %}
+{% url 'ministry_followups_board' as board_url %}
+{% include "components/breadcrumbs.html" with parent_url=board_url parent_label="متابعات الوزارة" current="المتابعة" %}
+{% endblock %}
+
+{% block content %}
+{% page_header "المتابعة الوزارية" icon="document" %}
+  <a href="{% url 'ministry_followups_board' %}" class="btn-secondary btn-sm">← رجوع</a>
+{% endpage_header %}
+
+<form method="post" action="{% url 'ministry_followup_edit' pk %}" enctype="multipart/form-data" class="supfu-form" data-minfu-form
+      data-draft-key="{{ draft_key }}" data-draft-version="{{ draft_version }}">
+  {% csrf_token %}
+
+  {% section_card "بيانات المتابعة" icon="status_info" %}
+    <div class="supfu-counts">
+      <label>الجهة
+        <select name="entity_code" class="form-control" required data-minfu-entity data-supervision="{{ supervision }}">
+          <option value="">— اختر —</option>
+          {% for entity in entities %}<option value="{{ entity.code }}"{% if data.values.entity_code == entity.code %} selected{% endif %}>{{ entity.title }}</option>{% endfor %}
+        </select>
+      </label>
+      <label data-minfu-subject>المادة
+        <select name="subject_code" class="form-control">
+          <option value="">— اختر —</option>
+          {% for code, title in subjects %}<option value="{{ code }}"{% if data.values.subject_code == code %} selected{% endif %}>{{ title }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>التاريخ <input type="date" name="follow_date" class="form-control" required value="{{ data.values.follow_date }}"></label>
+      <label>نوع المتابعة
+        <select name="follow_type" class="form-control" required>
+          <option value="">— اختر —</option>
+          {% for code, title in types %}<option value="{{ code }}"{% if data.values.follow_type == code %} selected{% endif %}>{{ title }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>اسم الزائر <input type="text" name="visitor_name" class="form-control" maxlength="120" required value="{{ data.values.visitor_name }}"></label>
+      <label>صفة الزائر <input type="text" name="visitor_title" class="form-control" maxlength="120" value="{{ data.values.visitor_title }}"></label>
+    </div>
+    <label for="minfu-topic">الموضوع</label>
+    <input type="text" name="topic" id="minfu-topic" class="form-control" maxlength="200" required value="{{ data.values.topic }}">
+    <label for="minfu-notes">ملخّص الملاحظات</label>
+    <textarea name="notes_summary" id="minfu-notes" class="form-control" rows="4">{{ data.values.notes_summary }}</textarea>
+  {% endsection_card %}
+
+  {% section_card "التوصيات" icon="checklist" %}
+    <ol class="supfu-recs" data-minfu-recs>
+      {% for rec in data.recommendations %}
+      <li class="supfu-rec">
+        <input type="hidden" name="rec_id" value="{{ rec.rec_id }}">
+        <textarea name="rec_text" class="form-control" rows="2" aria-label="نص التوصية">{{ rec.text }}</textarea>
+        <div class="minfu-rec-meta">
+          <label>المسؤول
+            <select name="rec_assignee" class="form-control">
+              <option value="">— اختر —</option>
+              {% for id, name in staff %}<option value="{{ id }}"{% if id == rec.assignee %} selected{% endif %}>{{ name }}</option>{% endfor %}
+            </select>
+          </label>
+          <label>الموعد <input type="date" name="rec_due" class="form-control" value="{{ rec.due_date }}"></label>
+          <button type="button" class="btn-secondary btn-sm" data-minfu-remove>حذف</button>
+        </div>
+      </li>
+      {% endfor %}
+    </ol>
+    <template data-minfu-template>
+      <li class="supfu-rec">
+        <input type="hidden" name="rec_id" value="">
+        <textarea name="rec_text" class="form-control" rows="2" aria-label="نص التوصية"></textarea>
+        <div class="minfu-rec-meta">
+          <label>المسؤول
+            <select name="rec_assignee" class="form-control">
+              <option value="">— اختر —</option>
+              {% for id, name in staff %}<option value="{{ id }}">{{ name }}</option>{% endfor %}
+            </select>
+          </label>
+          <label>الموعد <input type="date" name="rec_due" class="form-control"></label>
+          <button type="button" class="btn-secondary btn-sm" data-minfu-remove>حذف</button>
+        </div>
+      </li>
+    </template>
+    <div data-minfu-removed>{% for id in data.removed %}<input type="hidden" name="removed_id" value="{{ id }}">{% endfor %}</div>
+    <button type="button" class="btn-secondary btn-sm" data-minfu-add>إضافة توصية</button>
+  {% endsection_card %}
+
+  {% section_card "تقرير الزيارة ومرفقاتها" icon="document" %}
+    <label for="minfu-files">الملفات (PDF أو Office أو صور)</label>
+    <input type="file" name="attachments" id="minfu-files" class="form-control" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,image/*">
+  {% endsection_card %}
+
+  <div class="form-actions">
+    <button type="submit" class="btn-primary">حفظ</button>
+  </div>
+</form>
+{% endblock %}

@@ -763,7 +763,7 @@ m-student-affairs، m-student-info) تُرسَم في DOM بلا زرٍّ يفت
   </div>
   <div class="sd-section sd-section--wide">
   {% if request.user|can_open:"school_plans_board" %}<a href="{% url 'school_plans_board' %}" role="menuitem">الخطط المدرسية</a>{% endif %}
-  <span class="sd-item-soon" role="menuitem" aria-disabled="true">متابعات الوزارة<span class="sr-only"> — قريبًا</span></span>
+  {% if request.user|can_open:"ministry_followups_board" %}<a href="{% url 'ministry_followups_board' %}" role="menuitem">متابعات الوزارة</a>{% endif %}
   </div>
 </div>
 {% endif %}
@@ -1293,7 +1293,7 @@ is_staff/is_developer/is_leadership) فتُظهر لكلٍّ ما يملكه ه�
   {% endif %}
   {% if request.user|can_open:"staff_affairs:my_permits" %}
   <a href="{% url 'staff_affairs:my_permits' %}">{% icon "leave" %} أذوناتي</a>
-  {% endif %}{% if request.user|owns_school_plan %}<a href="{% url 'school_plans_mine' %}">{% icon "document" %} خططي</a>{% endif %}
+  {% endif %}{% if request.user|owns_school_plan %}<a href="{% url 'school_plans_mine' %}">{% icon "document" %} خططي</a>{% endif %}{% if request.user|has_ministry_recommendations %}<a href="{% url 'ministry_recommendations_mine' %}">{% icon "checklist" %} توصياتي الوزارية</a>{% endif %}
   {% if request.user|can_open:"change_password" %}
   <a href="{% url 'change_password' %}">{% icon "password" %} تغيير كلمة المرور</a>
   {% endif %}

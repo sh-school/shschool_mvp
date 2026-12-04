@@ -1,0 +1,83 @@
+{% extends "base/base.html" %}
+{% load static ui %}
+{% block extra_js %}<script src="{% static 'js/ministry-followup.js' %}" defer></script>{% endblock %}
+{% block title %}{{ followup.entity_title }}{% endblock %}
+{% block main_class %}{% page_layout "detail" %}{% endblock %}
+
+{% block breadcrumbs %}
+{% url 'ministry_followups_board' as board_url %}
+{% include "components/breadcrumbs.html" with parent_url=board_url parent_label="متابعات الوزارة" current=followup.entity_title %}
+{% endblock %}
+
+{% block content %}
+{% if draft_clear %}<div data-draft-clear="{{ draft_clear }}"></div>{% endif %}
+{% page_header followup.entity_title icon="document" %}
+  <a class="btn-secondary btn-sm" href="{% url 'ministry_followups_board' %}?year={{ followup.academic_year }}">لوحة المتابعات</a>
+  <a class="btn-primary btn-sm" href="{% url 'ministry_followup_edit' followup.pk %}">تعديل</a>
+{% endpage_header %}
+
+{% section_card "بيانات المتابعة" icon="status_info" %}
+  {% if followup.subject_code %}<p>المادة: <b>{{ followup.subject_title }}</b></p>{% endif %}
+  <p>التاريخ: <b>{{ followup.follow_date|date:"Y-m-d" }}</b> — النوع: <b>{{ followup.get_follow_type_display }}</b></p>
+  <p>الزائر: <b>{{ followup.visitor_name }}</b>{% if followup.visitor_title %} — {{ followup.visitor_title }}{% endif %}</p>
+  <p>الموضوع: <b>{{ followup.topic }}</b></p>
+  {% if followup.notes_summary %}<p>{{ followup.notes_summary|linebreaksbr }}</p>{% endif %}
+  <p class="ui-note">المسجِّل: {{ followup.recorder.full_name|default:"—" }}</p>
+{% endsection_card %}
+
+{% section_card "المرفقات" icon="document" %}
+  <ul class="minfu-files">
+    {% for item in attachments %}
+    <li><a class="btn-secondary btn-sm" href="{% url 'ministry_followup_download' followup.pk item.pk %}" data-app-file>تنزيل المرفق {{ forloop.counter }}</a> <span class="ui-note">{{ item.uploaded_at|date:"Y-m-d H:i" }}</span></li>
+    {% empty %}
+    <li class="ui-note">لا مرفقات.</li>
+    {% endfor %}
+  </ul>
+{% endsection_card %}
+
+{% section_card "التوصيات" icon="checklist" flush=True %}
+  <div class="table-wrap table-wrap-scroll">
+    <table class="table" data-no-sort>
+      <thead><tr><th>التوصية والمسؤول</th><th>الموعد</th><th>الحالة</th><th>التنفيذ</th></tr></thead>
+      <tbody>
+        {% for rec in recommendations %}
+        <tr>
+          <td class="cell-name">{{ rec.text|linebreaksbr }}<span class="schplan-meta">{{ rec.assignee.full_name }}</span></td>
+          <td>{{ rec.due_date|date:"Y-m-d" }}{% if rec.overdue %} <span class="minfu-late">متأخرة</span>{% endif %}</td>
+          <td>{{ rec.get_status_display }}{% if rec.closed_at %}<span class="schplan-meta">أُغلقت {{ rec.closed_at|date:"Y-m-d" }}{% if rec.closed_by %} — {{ rec.closed_by.full_name }}{% endif %}</span>{% endif %}</td>
+          <td>
+            {% if rec.execution_note %}<p>{{ rec.execution_note|linebreaksbr }}</p>{% endif %}
+            {% if rec.has_evidence %}<a class="btn-secondary btn-sm" href="{% url 'ministry_recommendation_evidence' rec.pk %}" data-app-file>تنزيل الدليل</a>{% endif %}
+            <details>
+              <summary class="btn-secondary btn-sm">تحديث الحالة</summary>
+              <form method="post" action="{% url 'ministry_recommendation_update' rec.pk %}" enctype="multipart/form-data" class="schplan-form">
+                {% csrf_token %}<input type="hidden" name="back" value="detail">
+                <label>الحالة
+                  <select name="status" class="form-control">
+                    {% for code, title in statuses %}<option value="{{ code }}"{% if code == rec.status %} selected{% endif %}>{{ title }}</option>{% endfor %}
+                  </select>
+                </label>
+                <label>ملاحظة التنفيذ <textarea name="note" class="form-control" rows="2">{{ rec.execution_note }}</textarea></label>
+                <label>دليل (اختياري) <input type="file" name="evidence" class="form-control" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,image/*"></label>
+                <button type="submit" class="btn-primary btn-sm">حفظ</button>
+              </form>
+            </details>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4">لا توصيات.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endsection_card %}
+
+<details>
+  <summary class="btn-secondary btn-sm">حذف المتابعة</summary>
+  <form method="post" action="{% url 'ministry_followup_delete' followup.pk %}" class="schplan-form">
+    {% csrf_token %}
+    <p class="ui-note">تُخفى المتابعة وتوصياتها من اللوحة و«توصياتي الوزارية».</p>
+    <button type="submit" class="btn-primary btn-sm">تأكيد الحذف</button>
+  </form>
+</details>
+{% endblock %}

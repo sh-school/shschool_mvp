@@ -102,6 +102,15 @@ class QualityConfig(AppConfig):
             sort_order=23,
             parent="quality",
         )
+        # متابعاتُ الوزارة: مسؤولُ التوصية من أيّ دورٍ للطاقم (W-20261204-005)، والحصرُ في العروض.
+        register_module(
+            name="quality_ministry_followups",
+            label="متابعات الوزارة",
+            url_prefix="/quality/ministry-follow-ups/",
+            allowed_roles=set(ALL_STAFF_ROLES),
+            sort_order=24,
+            parent="quality",
+        )
         register_module(
             name="quality",
             label="الجودة والتطوير",
