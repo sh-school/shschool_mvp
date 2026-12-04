@@ -1,4 +1,5 @@
 # النسخ الاحتياطي داخل Railway (W-20261023-018)
+> تصليب سير GitHub للنسخ (البيئة `backup` ودور القراءة فقط): [backup_hardening.md](backup_hardening.md)
 
 ## لماذا
 `backup.yml` يسحب القاعدة من GitHub عبر الوكيل العام (`DATABASE_PUBLIC_URL`)، وRailway يحتسب هذا السحب egress
