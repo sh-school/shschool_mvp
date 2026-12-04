@@ -5,6 +5,8 @@ name: نسخ احتياطي يومي مشفّر (pg_dump → artifact + R2)
 # الملف مشفّر دائماً — لا يُقرأ بلا BACKUP_PASSPHRASE (يُحفظ خارج المستودع).
 #
 # الأسرار المطلوبة (Settings → Secrets and variables → Actions):
+#   البيئة backup         تحمل الأسرار أعلاه بأسمائها (تغلب أسرار المستودع حين تُنقل)، وتُقصر على فرع main
+#   DATABASE_BACKUP_URL   اختياري — رابط دور قراءة فقط (backup_ro)؛ إن وُجد يُقدَّم على DATABASE_PUBLIC_URL
 #   DATABASE_PUBLIC_URL   إلزامي — رابط قاعدة الإنتاج العام (DATABASE_PUBLIC_URL من خدمة Postgres)
 #   BACKUP_PASSPHRASE     إلزامي — عبارة تشفير قوية (احفظها بأمان! بدونها لا استرجاع)
 #   R2_ACCESS_KEY_ID      اختياري — مفتاح R2 (يُفعّل الرفع إلى R2 عند وجوده)
@@ -32,7 +34,19 @@ jobs:
   backup:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # أسرارُ النسخ تُقرأ من البيئة المحمية لا من أسرار المستودع (REP-15)
+    environment: backup
     steps:
+      # حارسٌ أوّلُ خطوة: لا يعمل النسخُ إلا من main، ولا يُستعمَل أيُّ سرٍّ قبله
+      - name: حارس الفرع
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if [ "$REF" != "refs/heads/main" ]; then
+            echo "::error::النسخ لا يُشغَّل إلا من main"
+            exit 1
+          fi
+
       # السحبُ لأجل الإجراء المحلّيّ apt-resilient وحده
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -65,14 +79,22 @@ jobs:
             echo "r2=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # دورُ القراءة فقط اختياريّ: يُعلَن في الملخّص دون أن تُكشف قيمتُه
+      - name: كشف دور القراءة فقط
+        id: ro
+        env:
+          RO_URL: ${{ secrets.DATABASE_BACKUP_URL }}
+        run: |
+          if [ -n "${RO_URL:-}" ]; then echo "ro=true" >> "$GITHUB_OUTPUT"; else echo "ro=false" >> "$GITHUB_OUTPUT"; fi
+
       - name: pg_dump + ضغط + تشفير AES-256
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_PUBLIC_URL }}
+          DATABASE_URL: ${{ secrets.DATABASE_BACKUP_URL || secrets.DATABASE_PUBLIC_URL }}
           PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
           set -euo pipefail
           if [ -z "${DATABASE_URL:-}" ] || [ -z "${PASSPHRASE:-}" ]; then
-            echo "::error::DATABASE_PUBLIC_URL و BACKUP_PASSPHRASE إلزاميان"; exit 1
+            echo "::error::رابط القاعدة (DATABASE_BACKUP_URL أو DATABASE_PUBLIC_URL) وBACKUP_PASSPHRASE إلزاميان"; exit 1
           fi
           # المستودعُ عامّ: الملفُّ قد يقع في يد أيّ أحد، فالتشفيرُ هو الحصنُ الوحيد.
           # عبارةٌ قصيرةٌ تُسقط النسخَ كلَّها — نرفض ما دون 32 حرفاً بلا استثناء.
@@ -124,7 +146,11 @@ jobs:
 
       - name: ملخّص
         if: always()
+        env:
+          RO: ${{ steps.ro.outputs.ro }}
         run: |
           echo "## نسخة احتياطية — ${{ steps.prep.outputs.stamp }}" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$RO" = "true" ]; then LABEL="نعم"; else LABEL="لا"; fi
+          echo "- دور قراءة فقط: $LABEL" >> "$GITHUB_STEP_SUMMARY"
           echo "- GitHub artifact: ${{ steps.artifact.outcome }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- Cloudflare R2: ${{ steps.r2.outcome }}" >> "$GITHUB_STEP_SUMMARY"
