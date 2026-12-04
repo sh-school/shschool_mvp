@@ -152,6 +152,19 @@ jobs:
           # حسابُ BASE...HEAD يلزمه التاريخُ (على الطلب وحدَه؛ ما سواه لا يحسب فروقاً)
           fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
 
+      - name: مجلّد حزم apt في ذاكرة (إعداد)
+        run: |
+          mkdir -p "$HOME/apt-archives/partial"
+          chmod -R a+rwX "$HOME/apt-archives"
+          printf '%s\n' "Dir::Cache::archives \"$HOME/apt-archives\";" 'APT::Keep-Downloaded-Packages "true";' |
+            sudo tee /etc/apt/apt.conf.d/98ci-deb-cache > /dev/null
+
+      - name: استعادة حزم apt من الذاكرة
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/apt-archives/*.deb
+          key: apt-debs-${{ runner.os }}-pytest-playwright-0.9.0-${{ hashFiles('.github/workflows/quality-gate.yml') }}
+
       - uses: ./.github/actions/apt-resilient
 
       # طلبٌ وثائقيٌّ (.md تحت docs/ وAAdocs/ حصراً): لا تُتخطّى المجموعةُ بل يُشغَّل «قرّاءُ الوثائق» وحدَهم
@@ -410,6 +423,19 @@ jobs:
           python-version: "3.12"
           cache: pip
 
+      - name: مجلّد حزم apt في ذاكرة (إعداد)
+        run: |
+          mkdir -p "$HOME/apt-archives/partial"
+          chmod -R a+rwX "$HOME/apt-archives"
+          printf '%s\n' "Dir::Cache::archives \"$HOME/apt-archives\";" 'APT::Keep-Downloaded-Packages "true";' |
+            sudo tee /etc/apt/apt.conf.d/98ci-deb-cache > /dev/null
+
+      - name: استعادة حزم apt من الذاكرة
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/apt-archives/*.deb
+          key: apt-debs-${{ runner.os }}-pytest-playwright-0.9.0-${{ hashFiles('.github/workflows/quality-gate.yml') }}
+
       - uses: ./.github/actions/apt-resilient
 
       - name: تثبيت مكتبات النظام (Cairo)
@@ -480,6 +506,19 @@ jobs:
           # التاريخُ كاملاً: `--git-commit-id` يقارن بفرع الأساس، وهو أسلافُ
           # رأس الفرع أصلاً (طلبُ الدمج/طابورُ الدمج) — لا حاجةَ لجلبٍ إضافيّ.
           fetch-depth: 0
+
+      - name: مجلّد حزم apt في ذاكرة (إعداد)
+        run: |
+          mkdir -p "$HOME/apt-archives/partial"
+          chmod -R a+rwX "$HOME/apt-archives"
+          printf '%s\n' "Dir::Cache::archives \"$HOME/apt-archives\";" 'APT::Keep-Downloaded-Packages "true";' |
+            sudo tee /etc/apt/apt.conf.d/98ci-deb-cache > /dev/null
+
+      - name: استعادة حزم apt من الذاكرة
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/apt-archives/*.deb
+          key: apt-debs-${{ runner.os }}-pytest-playwright-0.9.0-${{ hashFiles('.github/workflows/quality-gate.yml') }}
 
       # postgres 16 الأصليّ على الـrunner بدل حاويةٍ تُسحب من Docker Hub (سقفُ السحب أسقط الفحوصَ 2026-10-09)
       - uses: ./.github/actions/native-postgres
@@ -562,6 +601,22 @@ jobs:
           path: ${{ runner.temp }}/migrated_db.dump
           key: migrated-db-pg16-${{ hashFiles('**/migrations/*.py', 'requirements.txt') }}
           lookup-only: true
+
+      # شرطُ أولِ خطوةِ apt في الوظيفة (apt-resilient أدناه) يُنسخ على خطوتي الذاكرة
+      - name: مجلّد حزم apt في ذاكرة (إعداد)
+        if: steps.exists.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$HOME/apt-archives/partial"
+          chmod -R a+rwX "$HOME/apt-archives"
+          printf '%s\n' "Dir::Cache::archives \"$HOME/apt-archives\";" 'APT::Keep-Downloaded-Packages "true";' |
+            sudo tee /etc/apt/apt.conf.d/98ci-deb-cache > /dev/null
+
+      - name: استعادة حزم apt من الذاكرة
+        if: steps.exists.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/apt-archives/*.deb
+          key: apt-debs-${{ runner.os }}-pytest-playwright-0.9.0-${{ hashFiles('.github/workflows/quality-gate.yml') }}
 
       - uses: ./.github/actions/apt-resilient
         if: steps.exists.outputs.cache-hit != 'true'
@@ -1180,6 +1235,19 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
+
+      - name: مجلّد حزم apt في ذاكرة (إعداد)
+        run: |
+          mkdir -p "$HOME/apt-archives/partial"
+          chmod -R a+rwX "$HOME/apt-archives"
+          printf '%s\n' "Dir::Cache::archives \"$HOME/apt-archives\";" 'APT::Keep-Downloaded-Packages "true";' |
+            sudo tee /etc/apt/apt.conf.d/98ci-deb-cache > /dev/null
+
+      - name: استعادة حزم apt من الذاكرة
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/apt-archives/*.deb
+          key: apt-debs-${{ runner.os }}-pytest-playwright-0.9.0-${{ hashFiles('.github/workflows/quality-gate.yml') }}
 
       - uses: ./.github/actions/apt-resilient
 
