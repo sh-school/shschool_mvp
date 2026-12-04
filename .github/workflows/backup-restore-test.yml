@@ -18,8 +18,20 @@ jobs:
     name: استعادة أحدث نسخة والتحقق منها
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    # أسرارُ النسخ تُقرأ من البيئة المحمية لا من أسرار المستودع (REP-15)
+    environment: backup
 
     steps:
+      # حارسٌ أوّلُ خطوة: لا تعمل الاستعادةُ إلا من main، ولا يُستعمَل أيُّ سرٍّ قبله
+      - name: حارس الفرع
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if [ "$REF" != "refs/heads/main" ]; then
+            echo "::error::النسخ لا يُشغَّل إلا من main"
+            exit 1
+          fi
+
       # للإجراء المحلّي native-postgres أدناه (هذه الوظيفةُ لم تكن تسحب المستودع)
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -149,13 +161,20 @@ jobs:
         env:
           PGPASSWORD: restore_pass
         run: |
-          set -euo pipefail
+          set -uo pipefail
+          # مخرجاتُ psql (رسائلُ الخطأ قد تحمل بياناتِ القاعدة) تُوجَّه إلى ملفٍّ مؤقّت لا إلى السجلّ
+          LOG="$RUNNER_TEMP/restore.log"
           psql \
             "postgresql://restore_user@localhost:5432/restore_test" \
             --set ON_ERROR_STOP=1 \
             --quiet \
             --file restore.sql \
-            >/dev/null
+            > "$LOG" 2>&1
+          RC=$?
+          # لا يُطبع إلا عدّاد أسطر ERROR
+          echo "عدد أسطر ERROR في الاستعادة: $(grep -c '^ERROR' "$LOG" || true)"
+          rm -f "$LOG"
+          [ "$RC" -eq 0 ] || { echo "::error::فشلت الاستعادة (رمز $RC)"; exit 1; }
 
       - name: فحوص سلامة ما بعد الاستعادة
         env:
