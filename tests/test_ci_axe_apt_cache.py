@@ -14,12 +14,28 @@ import yaml
 WORKFLOW = Path(__file__).resolve().parent.parent / ".github" / "workflows" / "quality-gate.yml"
 RESTORE = "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9"
 SAVE = "actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9"
-CONSUMERS = ("axe-a11y", "e2e")
+# W-20261204-006: الوظائفُ الخمسُ الإضافيّة تستعيد حزمَ apt من الذاكرة نفسها بعد أن سقطت #1595 بمرآةٍ بطيئة
+CONSUMERS = (
+    "axe-a11y",
+    "e2e",
+    "pytest-shards",
+    "migrated-db-cache",
+    "mypy",
+    "migration-linter",
+    "fast-guards",
+)
 SAVER = "apt-deb-cache-save"
 
 
 def _jobs() -> dict:
     return yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]
+
+
+def _is_apt_restore(step: dict) -> bool:
+    """خطوةُ استعادةِ حزم apt: تُعرَف بمسارها، لأنّ وظيفةَ migrated-db-cache تبدأ بخطوةِ فحصِ وجودٍ من النوع نفسه."""
+    return step.get("uses", "").startswith(RESTORE) and "apt-archives" in step.get("with", {}).get(
+        "path", ""
+    )
 
 
 def _touches_apt(step: dict) -> bool:
@@ -45,9 +61,24 @@ def _first_index(steps: list[dict], pred) -> int:
 def test_conf_then_restore_precede_the_first_apt_step(job):
     steps = _jobs()[job]["steps"]
     conf = _first_index(steps, lambda s: "Dir::Cache::archives" in (s.get("run") or ""))
-    restore = _first_index(steps, lambda s: s.get("uses", "").startswith(RESTORE))
+    restore = _first_index(steps, _is_apt_restore)
     first_apt = _first_index(steps, _touches_apt)
     assert conf < restore < first_apt, (job, conf, restore, first_apt)
+    # شرطُ أولِ خطوةِ apt في الوظيفة يُنسخ حرفيًّا على خطوتَي الذاكرة (إن وُجد، وإلّا فلا شرطَ على أيٍّ منها)
+    apt_if = steps[first_apt].get("if")
+    assert steps[conf].get("if") == apt_if == steps[restore].get("if"), job
+
+
+def test_every_job_running_apt_get_is_a_consumer_except_the_saver():
+    """وظيفةٌ تستدعي apt-get في run بلا ذاكرةٍ تُنزّل من المرآة البطيئة كلَّ مرّة — فتُضاف إلى CONSUMERS."""
+    jobs = _jobs()
+    with_apt = sorted(
+        name
+        for name, job in jobs.items()
+        if any("apt-get" in (s.get("run") or "") for s in job.get("steps", []))
+    )
+    missing = [name for name in with_apt if name != SAVER and name not in CONSUMERS]
+    assert not missing, f"وظائفُ apt بلا ذاكرة: {missing}"
 
 
 @pytest.mark.parametrize("job", CONSUMERS)
@@ -62,7 +93,7 @@ def test_conf_keeps_downloaded_packages_in_a_user_owned_dir(job):
 @pytest.mark.parametrize("job", CONSUMERS)
 def test_restore_never_fails_the_job_and_key_has_os_playwright_and_fingerprint(job):
     steps = _jobs()[job]["steps"]
-    restore = next(s for s in steps if s.get("uses", "").startswith(RESTORE))
+    restore = next(s for s in steps if _is_apt_restore(s))
     assert not restore.get("fail-on-cache-miss")
     key = restore["with"]["key"]
     assert "runner.os" in key and "pytest-playwright-0.9.0" in key and "hashFiles(" in key
