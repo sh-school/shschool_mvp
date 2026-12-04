@@ -23,6 +23,9 @@ SCHOOL_DAYS = {6, 0, 1, 2, 3}  # الأحد..الخميس في `weekday()`
 WINDOW_START_HOUR = 7
 WINDOW_END_HOUR = 14
 LABEL = "نشر-عاجل"
+# هامشُ الطابور (REP-16، قرارُ المالك 2026-12-04): النشرُ يقع بعد فحوص main بنحو نصف ساعة،
+# فطلبٌ يُدمج 06:50 ينشر 07:20 داخل الدوام؛ لذا يُمنع الدمجُ من ساعةٍ قبل بداية النافذة.
+QUEUE_MARGIN_MINUTES = 60
 
 _QUEUE_PR_RE = re.compile(r"/pr-(\d+)-")
 
@@ -30,6 +33,14 @@ _QUEUE_PR_RE = re.compile(r"/pr-(\d+)-")
 def in_school_hours(now: datetime) -> bool:
     local = now.astimezone(QATAR)
     return local.weekday() in SCHOOL_DAYS and WINDOW_START_HOUR <= local.hour < WINDOW_END_HOUR
+
+
+def in_queue_block(now: datetime) -> bool:
+    """منعُ طابور الدمج: نافذةُ الدوام مع هامشٍ قبل بدايتها (06:00 بالإعدادات الحالية)."""
+    local = now.astimezone(QATAR)
+    minute_of_day = local.hour * 60 + local.minute
+    start = WINDOW_START_HOUR * 60 - QUEUE_MARGIN_MINUTES
+    return local.weekday() in SCHOOL_DAYS and start <= minute_of_day < WINDOW_END_HOUR * 60
 
 
 def queued_pr_number(head_ref: str) -> int | None:
@@ -47,19 +58,22 @@ def pr_labels(repo: str, number: int) -> list[str]:
 def decide(event: str, now: datetime, labels: list[str] | None) -> tuple[bool, str]:
     """(مسموح؟، الرسالة)."""
     local = now.astimezone(QATAR).strftime("%A %H:%M")
-    if not in_school_hours(now):
-        return True, f"خارج الدوام ({local} بتوقيت قطر) — النشر مسموح."
     if event != "merge_group":
-        return True, (
-            f"وقت الدوام ({local}) — الفحص لا يمنع هنا؛ طابور الدمج سيرفض الطلب "
-            f"حتى 14:00 ما لم يُوسم بـ«{LABEL}»."
-        )
+        # الحدثُ غيرُ الطابور لا يُمنع أبداً؛ الرسالةُ تشرح الوضعَ فقط.
+        if in_school_hours(now):
+            return True, (
+                f"وقت الدوام ({local}) — الفحص لا يمنع هنا؛ طابور الدمج سيرفض الطلب "
+                f"من 06:00 حتى 14:00 ما لم يُوسم بـ«{LABEL}»."
+            )
+        return True, f"خارج الدوام ({local} بتوقيت قطر) — النشر مسموح."
+    if not in_queue_block(now):
+        return True, f"خارج نافذة الطابور ({local} بتوقيت قطر) — النشر مسموح."
     if labels and LABEL in labels:
-        return True, f"وقت الدوام ({local}) لكنّ الطلب موسومٌ «{LABEL}» — يمرّ إصلاحاً عاجلاً."
+        return True, f"وقت الطابور ({local}) لكنّ الطلب موسومٌ «{LABEL}» — يمرّ إصلاحاً عاجلاً."
     return False, (
-        f"وقت الدوام ({local} بتوقيت قطر): الدمج إلى main نشرٌ فوريّ، والنشر ممنوعٌ "
-        f"الأحد–الخميس 07:00–14:00. أعد الأمر بعد 14:00، أو وسم الطلب بـ«{LABEL}» "
-        f"إن كان إصلاحاً عاجلاً."
+        f"وقت الطابور ({local} بتوقيت قطر): الدمج إلى main نشرٌ فوريّ يقع بعد فحوص main "
+        f"بنحو نصف ساعة، والمنعُ يبدأ 06:00 (هامش ساعة قبل الدوام 07:00) ويمتدّ حتى 14:00 "
+        f"الأحد–الخميس. أعد الأمر بعد 14:00، أو وسم الطلب بـ«{LABEL}» إن كان إصلاحاً عاجلاً."
     )
 
 
@@ -67,7 +81,7 @@ def main() -> int:
     event = os.environ.get("EVENT", "")
     now = datetime.now(UTC)
     labels = None
-    if event == "merge_group" and in_school_hours(now):
+    if event == "merge_group" and in_queue_block(now):
         number = queued_pr_number(os.environ.get("HEAD_REF", ""))
         if number is not None:
             labels = pr_labels(os.environ["REPO"], number)

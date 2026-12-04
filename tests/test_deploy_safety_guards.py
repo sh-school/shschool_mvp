@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import importlib.util
 import pathlib
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 import yaml
@@ -138,6 +138,48 @@ def test_pull_request_is_never_blocked(window):
 
 def test_merge_queue_outside_hours_passes(window):
     assert window.decide("merge_group", _utc(2026, 9, 17, 12, 0), None)[0]
+
+
+@pytest.mark.parametrize(
+    ("now", "allowed"),
+    [
+        (_utc(2026, 9, 17, 3, 0), False),  # الخميس 06:00 قطر — أوّل المنع
+        (_utc(2026, 9, 17, 3, 30), False),  # الخميس 06:30 قطر — داخل الهامش
+        (_utc(2026, 9, 17, 2, 59), True),  # الخميس 05:59 قطر
+        (_utc(2026, 9, 17, 11, 0), True),  # الخميس 14:00 قطر — آخرها مفتوح
+        (_utc(2026, 9, 18, 3, 30), True),  # الجمعة 06:30 قطر
+    ],
+)
+def test_queue_margin_blocks_from_0600_without_label(window, now, allowed):
+    assert window.decide("merge_group", now, [])[0] is allowed
+
+
+def test_labelled_hotfix_passes_in_queue_margin(window):
+    # حالةُ الوسم المتأخّر: الطلبُ يُعاد إدخالُه بعد وسمه فيمرّ.
+    assert window.decide("merge_group", _utc(2026, 9, 17, 3, 30), [window.LABEL])[0]
+
+
+def test_pull_request_passes_in_queue_margin(window):
+    assert window.decide("pull_request", _utc(2026, 9, 17, 3, 30), None)[0]
+
+
+def test_queue_margin_message_names_0600_and_label(window):
+    allowed, message = window.decide("merge_group", _utc(2026, 9, 17, 3, 30), [])
+    assert not allowed
+    assert "06:00" in message
+    assert window.LABEL in message
+    assert "نصف ساعة" in message
+
+
+def test_in_queue_block_starts_margin_before_school_hours(window):
+    assert window.QUEUE_MARGIN_MINUTES == 60
+    # أوّل دقيقةٍ من الدوام 07:00 قطر (الخميس)، فيبدأ الطابور قبلها بالهامش بالضبط.
+    first_school_minute = _utc(2026, 9, 17, 4, 0)
+    start = first_school_minute - timedelta(minutes=window.QUEUE_MARGIN_MINUTES)
+    assert window.in_school_hours(first_school_minute)
+    assert not window.in_school_hours(start)
+    assert window.in_queue_block(start)
+    assert not window.in_queue_block(start - timedelta(minutes=1))
 
 
 def test_queue_ref_yields_pr_number(window):
