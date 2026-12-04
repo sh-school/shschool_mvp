@@ -6,6 +6,13 @@
 الاستيرادُ من `quality.models` كما كان: كلُّ الأسماء (بما فيها الثوابتُ الخاصّة و`_uuid` التي تشير إليها الهجرات) مُعاد تصديرُها هنا،
 فلا يتغيّر مستوردٌ ولا هجرة. والتقسيم: `operational` (الخطّة)، و`committee` (اللجنة)، و`appraisal` (تقييم الأداء)؛ والاعتماديّةُ باتّجاهٍ واحد بلا دورة."""
 
+# ── متابعاتُ الوزارة — وحدةٌ مستقلّة ──────────
+from quality.ministry_followups_models import (  # noqa: F401
+    MinistryFollowUp,
+    MinistryFollowUpAttachment,
+    MinistryRecommendation,
+)
+
 # ── الإشراف على أداء المعلّم (الملاحظة الصفّية) — وحدة مستقلّة ──────────
 from quality.observation_models import (  # noqa: F401
     ClassroomObservation,

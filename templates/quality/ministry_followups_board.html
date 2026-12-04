@@ -1,0 +1,98 @@
+{% extends "base/base.html" %}
+{% load static ui %}
+{% block title %}متابعات الوزارة{% endblock %}
+{% block main_class %}{% page_layout "hub" %}{% endblock %}
+
+{% block breadcrumbs %}
+{% include "components/breadcrumbs.html" with current="متابعات الوزارة" %}
+{% endblock %}
+
+{% block content %}
+{% page_header "متابعات الوزارة" icon="document" %}
+  {% for item in years %}
+  <a href="{% url 'ministry_followups_board' %}?year={{ item }}" class="{% if item == year %}btn-primary{% else %}btn-secondary{% endif %} btn-sm"{% if item == year %} aria-current="page"{% endif %}>{{ item }}</a>
+  {% endfor %}
+  <a href="{% url 'ministry_followup_new' %}" class="btn-primary btn-sm">متابعة جديدة</a>
+{% endpage_header %}
+
+{% kpi_strip label="أرقام المتابعات" %}
+  {% kpi "المتابعات" totals.followups %}
+  {% kpi "توصيات مفتوحة" totals.open tone="amber" %}
+  {% kpi "توصيات متأخرة" totals.overdue tone="red" %}
+{% endkpi_strip %}
+
+<div class="ui-grid-2 minfu-cards">
+  {% for card in cards %}
+  {% section_card card.entity.title icon="document" %}
+    <dl class="minfu-figures">
+      <div><dt>المتابعات</dt><dd>{{ card.followups }}</dd></div>
+      <div><dt>آخرها</dt><dd>{{ card.last_date|date:"Y-m-d"|default:"—" }}</dd></div>
+      <div><dt>مفتوحة</dt><dd>{{ card.open }}</dd></div>
+      <div><dt>متأخرة</dt><dd{% if card.overdue %} class="minfu-late"{% endif %}>{{ card.overdue }}</dd></div>
+    </dl>
+    {% if card.subjects %}
+    <div class="table-wrap table-wrap-scroll">
+      <table class="table" data-no-sort>
+        <thead><tr><th>المادة</th><th>المتابعات</th><th>آخرها</th><th>مفتوحة</th><th>متأخرة</th></tr></thead>
+        <tbody>
+          {% for subject in card.subjects %}
+          <tr>
+            <td>{{ subject.title }}</td>
+            <td>{{ subject.followups }}</td>
+            <td>{{ subject.last_date|date:"Y-m-d"|default:"—" }}</td>
+            <td>{{ subject.open }}</td>
+            <td{% if subject.overdue %} class="minfu-late"{% endif %}>{{ subject.overdue }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  {% endsection_card %}
+  {% endfor %}
+</div>
+
+{% section_card "المتابعات" icon="checklist" flush=True %}
+  <form method="get" action="{% url 'ministry_followups_board' %}" class="minfu-filters">
+    <input type="hidden" name="year" value="{{ year }}">
+    <label>الجهة
+      <select name="entity" class="form-control">
+        <option value="">الكل</option>
+        {% for entity in entities %}<option value="{{ entity.code }}"{% if entity.code == entity_filter %} selected{% endif %}>{{ entity.title }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>المادة
+      <select name="subject" class="form-control">
+        <option value="">الكل</option>
+        {% for code, title in subjects %}<option value="{{ code }}"{% if code == subject_filter %} selected{% endif %}>{{ title }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>التوصيات
+      <select name="state" class="form-control">
+        <option value="">الكل</option>
+        {% for code, title in states %}<option value="{{ code }}"{% if code == state_filter %} selected{% endif %}>{{ title }}</option>{% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="btn-secondary btn-sm">تصفية</button>
+  </form>
+  <div class="table-wrap table-wrap-scroll">
+    <table class="table" data-no-sort>
+      <thead><tr><th>التاريخ</th><th>الجهة</th><th>الموضوع</th><th>التوصيات</th><th>مفتوحة</th><th>متأخرة</th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td>{{ row.follow_date|date:"Y-m-d" }}</td>
+          <td class="cell-name">{{ row.entity_title }}{% if row.subject_code %}<span class="schplan-meta">{{ row.subject_title }}</span>{% endif %}</td>
+          <td><a href="{% url 'ministry_followup_detail' row.pk %}">{{ row.topic }}</a></td>
+          <td>{{ row.total }}</td>
+          <td>{{ row.open_count }}</td>
+          <td{% if row.overdue_count %} class="minfu-late"{% endif %}>{{ row.overdue_count }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6">لا متابعات مطابقة.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endsection_card %}
+{% endblock %}

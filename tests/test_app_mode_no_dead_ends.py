@@ -70,6 +70,8 @@ FILE_VIEWS_OUTSIDE_CONVENTION = {
     "parent_report_open",  # يُفتح من رسالةٍ خارج المنصّة في متصفّح وليّ الأمر؛ لا رابطَ له في القوالب
     "serve_db_file",  # الملفّاتُ المخزَّنة: `.file.url` (نمطٌ أعلاه)
     "school_plan_download",  # رابطُه في تفاصيل الخطة موسومٌ بـdata-app-file
+    "ministry_followup_download",  # رابطُه في تفاصيل المتابعة موسومٌ بـdata-app-file
+    "ministry_recommendation_evidence",  # رابطاه في التفاصيل و«توصياتي» موسومان بـdata-app-file
     "docs_viewer:asset",  # صورةٌ مضمَّنةٌ بـ<img src> داخل محتوى md — لا رابطَ نقرٍ ولا طريقَ مسدود
     "student_affairs:protected_media",  # نمطٌ أعلاه
     "api_v1:schema",

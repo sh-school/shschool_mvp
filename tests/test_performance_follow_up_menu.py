@@ -53,7 +53,6 @@ def test_the_menu_lists_the_three_sections_and_two_direct_items_in_order():
         "الحصص التبادلية",
         "الحصص المكتبية",
         "حصص المختبرات",
-        "متابعات الوزارة",
     ]
     assert menu.rindex("الخطط المدرسية") > menu.rindex("فني تقنية المعلومات")
     # «الأقسام الإدارية» حُذف من القائمة كلّها (أمر المالك 2026-12-03، استكمالًا لحذفه من «الكادر الإداري»)
@@ -99,9 +98,9 @@ def test_only_the_ready_follow_up_forms_are_gated_links_and_the_rest_say_they_ar
     # القسمُ كلُّه (العنوانُ والبندان) خلف قدرة المدير
     guard = menu.index('{% if request.user|has_capability:"quality.leadership_followup" %}')
     assert guard < menu.index("القيادة العليا") < menu.index(leadership[0])
-    assert menu.count("<a ") == 17 and menu.count("href") == 17 and "onclick" not in menu
+    assert menu.count("<a ") == 18 and menu.count("href") == 18 and "onclick" not in menu
     assert "style=" not in menu
-    assert menu.count('<span class="sr-only"> — قريبًا</span>') == 6
+    assert menu.count('<span class="sr-only"> — قريبًا</span>') == 5
     # ترتيبُ الروابط كترتيب البنود التي حلّت محلَّها
     positions = [menu.index(link) for link in links]
     assert positions == sorted(positions)
@@ -111,6 +110,14 @@ def test_the_school_plans_item_is_one_gated_link():
     link = (
         '{% if request.user|can_open:"school_plans_board" %}'
         '<a href="{% url \'school_plans_board\' %}" role="menuitem">الخطط المدرسية</a>{% endif %}'
+    )
+    assert _menu().count(link) == 1
+
+
+def test_the_ministry_follow_ups_item_is_one_gated_link():
+    link = (
+        '{% if request.user|can_open:"ministry_followups_board" %}'
+        '<a href="{% url \'ministry_followups_board\' %}" role="menuitem">متابعات الوزارة</a>{% endif %}'
     )
     assert _menu().count(link) == 1
 

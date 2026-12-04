@@ -1,0 +1,34 @@
+{% extends "base/base.html" %}
+{% load ui %}
+{% block title %}توصياتي الوزارية{% endblock %}
+{% block main_class %}{% page_layout "detail" %}{% endblock %}
+
+{% block breadcrumbs %}
+{% include "components/breadcrumbs.html" with current="توصياتي الوزارية" %}
+{% endblock %}
+
+{% block content %}
+{% page_header "توصياتي الوزارية" icon="checklist" %}{% endpage_header %}
+
+{% for rec in rows %}
+{% section_card rec.followup.entity_title icon="document" %}
+  <p class="ui-note">{% if rec.followup.subject_code %}{{ rec.followup.subject_title }} — {% endif %}تاريخ المتابعة {{ rec.followup.follow_date|date:"Y-m-d" }}</p>
+  <p>{{ rec.text|linebreaksbr }}</p>
+  <p>الموعد: <b>{{ rec.due_date|date:"Y-m-d" }}</b> — الحالة: <b>{{ rec.get_status_display }}</b>{% if rec.overdue %} <span class="minfu-late">متأخرة</span>{% endif %}</p>
+  {% if rec.has_evidence %}<a class="btn-secondary btn-sm" href="{% url 'ministry_recommendation_evidence' rec.pk %}" data-app-file>تنزيل الدليل</a>{% endif %}
+  <form method="post" action="{% url 'ministry_recommendation_update' rec.pk %}" enctype="multipart/form-data" class="schplan-form">
+    {% csrf_token %}
+    <label>الحالة
+      <select name="status" class="form-control">
+        {% for code, title in statuses %}<option value="{{ code }}"{% if code == rec.status %} selected{% endif %}>{{ title }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>ملاحظة التنفيذ <textarea name="note" class="form-control" rows="2">{{ rec.execution_note }}</textarea></label>
+    <label>دليل (اختياري) <input type="file" name="evidence" class="form-control" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,image/*"></label>
+    <button type="submit" class="btn-primary btn-sm">حفظ</button>
+  </form>
+{% endsection_card %}
+{% empty %}
+<p class="ui-note">لا توصيات مسندة إليك.</p>
+{% endfor %}
+{% endblock %}
