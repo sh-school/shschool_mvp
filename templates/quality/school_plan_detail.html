@@ -1,7 +1,7 @@
 {% extends "base/base.html" %}
 {% load ui %}
 {% block title %}{{ plan.title }}{% endblock %}
-{% block main_class %}{% page_layout "list" %}{% endblock %}
+{% block main_class %}{% page_layout "detail" %}{% endblock %}
 
 {% block breadcrumbs %}
 {% include "components/breadcrumbs.html" with current=plan.title %}

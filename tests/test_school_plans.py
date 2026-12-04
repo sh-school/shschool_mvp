@@ -1,5 +1,7 @@
 """سجلّ الخطط المدرسية: القائمةُ والصلاحياتُ ودورةُ الحالة والملف (W-20261204-004)."""
 
+import re
+
 import pytest
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -259,3 +261,29 @@ def test_board_query_count_does_not_grow_with_rows(
     client.get(url)
     with django_assert_max_num_queries(baseline):
         client.get(url)
+
+
+@pytest.mark.parametrize(
+    "url_name", ["school_plans_board", "school_plans_mine", "school_plan_detail"]
+)
+def test_pages_scroll_vertically_and_do_not_clip_cards(client, people, plans, url_name):
+    """رفضُ المعاينة: نمطُ `page-noscroll` يكمش البطاقاتِ المتعدّدةَ فتُقصّ صفوفُها بلا تمرير.
+
+    يُفحص صنفُ `<main>` وحدَه: نصُّ `page-noscroll` موجودٌ في سكربت القالب الأساس لكلّ صفحة.
+    """
+    plan = plans["gifted"]
+    client.force_login(people["principal"])
+    args = [plan.pk] if url_name == "school_plan_detail" else []
+    response = client.get(reverse(url_name, args=args))
+    assert response.status_code == 200
+    main = re.search(r'<main id="main-content" class="([^"]*)"', response.content.decode())
+    assert main is not None
+    assert "page-noscroll" not in main.group(1).split()
+
+
+def test_board_places_both_sections_side_by_side(client, people, plans):
+    client.force_login(people["principal"])
+    html = client.get(reverse("school_plans_board")).content.decode()
+    assert html.count('class="ui-grid-2 schplan-cols"') == 1
+    grid = html.index('class="ui-grid-2 schplan-cols"')
+    assert html[grid : html.index("</main>")].count("<table") == 2
