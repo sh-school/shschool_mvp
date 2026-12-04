@@ -70,6 +70,9 @@ STAFF_OR_SYSTEM = {
     ("admin.LogEntry", "user"): "سجلُّ إجراءات الأدمن (كادر)",
     ("quality.ExecutorMapping", "user"): "خريطةُ منفّذي الجودة (كادر)",
     ("quality.QualityCommitteeMember", "user"): "عضويّةُ لجنة الجودة (كادر)",
+    ("quality.SchoolPlan", "owner"): (
+        "صاحبُ خطّةٍ مدرسيّة: موظّفٌ أو رئيسُ قسم (كادر لا طالب)، والإسنادُ من قائمة الكادر وحدها"
+    ),
     (
         "ux_survey.SurveyParticipation",
         "user",

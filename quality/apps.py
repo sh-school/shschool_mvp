@@ -91,6 +91,17 @@ class QualityConfig(AppConfig):
             sort_order=22,
             parent="quality",
         )
+        # سجلُّ الخطط المدرسية: صاحبُ الخطة من أيّ دورٍ للطاقم (W-20261204-004)، والحصرُ في العروض.
+        from core.models.access import ALL_STAFF_ROLES
+
+        register_module(
+            name="quality_school_plans",
+            label="الخطط المدرسية",
+            url_prefix="/quality/school-plans/",
+            allowed_roles=set(ALL_STAFF_ROLES),
+            sort_order=23,
+            parent="quality",
+        )
         register_module(
             name="quality",
             label="الجودة والتطوير",

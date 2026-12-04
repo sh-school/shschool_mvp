@@ -1,0 +1,58 @@
+{% extends "base/base.html" %}
+{% load ui %}
+{% block title %}{{ plan.title }}{% endblock %}
+{% block main_class %}{% page_layout "list" %}{% endblock %}
+
+{% block breadcrumbs %}
+{% include "components/breadcrumbs.html" with current=plan.title %}
+{% endblock %}
+
+{% block content %}
+{% page_header plan.title icon="document" %}
+  {% if actions.manage %}<a class="btn-secondary btn-sm" href="{% url 'school_plans_board' %}?year={{ plan.academic_year }}">لوحة الخطط</a>{% else %}<a class="btn-secondary btn-sm" href="{% url 'school_plans_mine' %}">خططي</a>{% endif %}
+{% endpage_header %}
+<p class="ui-note">العام {{ plan.academic_year }} — الحالة: {{ plan.get_status_display }} — صاحبها: {{ plan.owner.full_name|default:"لم يُسند" }}</p>
+{% if plan.reviewer %}<p class="ui-note">المراجِع: {{ plan.reviewer.full_name }} — {{ plan.reviewed_at|date:"Y-m-d H:i" }}</p>{% endif %}
+{% if plan.return_reason %}<p class="ui-note">سبب الإعادة: {{ plan.return_reason }}</p>{% endif %}
+
+<div class="schplan-actions">
+  {% include "quality/_school_plan_actions.html" %}
+</div>
+
+{% if actions.manage %}
+<div id="assign">
+{% section_card "صاحب الخطة" icon="staff" %}
+  <form method="post" action="{% url 'school_plan_assign' plan.pk %}" class="schplan-form">
+    {% csrf_token %}<input type="hidden" name="back" value="detail">
+    <label for="schplan-owner">الموظف</label>
+    <select name="owner" id="schplan-owner" class="form-control">
+      <option value="">— بلا إسناد —</option>
+      {% for pk, name in staff %}<option value="{{ pk }}"{% if pk == plan.owner_id %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="btn-primary btn-sm">إسناد صاحب</button>
+  </form>
+{% endsection_card %}
+</div>
+{% endif %}
+
+{% section_card "سجل النسخ" icon="document" flush=True %}
+  <div class="table-wrap table-wrap-scroll">
+    <table class="table" data-no-sort>
+      <thead><tr><th>النسخة</th><th>الرافع</th><th>تاريخ الرفع</th><th>معتمدة</th><th>التنزيل</th></tr></thead>
+      <tbody>
+        {% for item in files %}
+        <tr>
+          <td>{{ item.version }}</td>
+          <td>{{ item.uploader.full_name|default:"—" }}</td>
+          <td>{{ item.uploaded_at|date:"Y-m-d H:i" }}</td>
+          <td>{% if item.is_approved %}معتمدة{% else %}—{% endif %}</td>
+          <td><a class="btn-secondary btn-sm" href="{% url 'school_plan_download' plan.pk item.pk %}" data-app-file>تنزيل</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5">لم يُرفع ملف بعد.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endsection_card %}
+{% endblock %}

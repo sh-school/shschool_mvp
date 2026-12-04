@@ -1,0 +1,53 @@
+{% extends "base/base.html" %}
+{% load ui %}
+{% block title %}الخطط المدرسية{% endblock %}
+{% block main_class %}{% page_layout "list" %}{% endblock %}
+
+{% block breadcrumbs %}
+{% include "components/breadcrumbs.html" with current="الخطط المدرسية" %}
+{% endblock %}
+
+{% block content %}
+{% page_header "الخطط المدرسية" icon="document" %}
+  {% for item in years %}
+  <a href="{% url 'school_plans_board' %}?year={{ item }}" class="{% if item == year %}btn-primary{% else %}btn-secondary{% endif %} btn-sm"{% if item == year %} aria-current="page"{% endif %}>{{ item }}</a>
+  {% endfor %}
+{% endpage_header %}
+
+{% kpi_strip label="أرقام الخطط" %}
+  {% kpi "لم تُرفع" counts.not_uploaded %}
+  {% kpi "بانتظار الاعتماد" counts.uploaded tone="amber" %}
+  {% kpi "معتمدة" counts.approved tone="teal" %}
+  {% kpi "مُعادة للتعديل" counts.returned tone="red" %}
+{% endkpi_strip %}
+
+{% for section in sections %}
+{% section_card section.title icon="document" flush=True %}
+  <div class="table-wrap table-wrap-scroll">
+    <table class="table" data-no-sort>
+      <thead><tr><th class="supfu-wide">الخطة</th><th>صاحبها</th><th>الحالة</th><th>آخر رفع</th><th>الإجراءات</th></tr></thead>
+      <tbody>
+        {% for row in section.rows %}
+        {% if row.is_department %}{% ifchanged row.is_department %}<tr><th colspan="5" scope="colgroup">خطط الأقسام الأكاديمية</th></tr>{% endifchanged %}{% endif %}
+        <tr>
+          <td{% if row.is_department %} class="schplan-sub"{% endif %}>{% if row.is_department %}{{ row.plan.department.name }}{% else %}{{ row.plan.title }}{% endif %}</td>
+          <td>{{ row.plan.owner.full_name|default:"—" }}</td>
+          <td>{{ row.plan.get_status_display }}</td>
+          <td>{{ row.last_upload|date:"Y-m-d"|default:"—" }}</td>
+          <td>
+            <div class="schplan-actions">
+              {% if row.actions.manage %}<a class="btn-secondary btn-sm" href="{% url 'school_plan_detail' row.plan.pk %}#assign">إسناد صاحب</a>{% endif %}
+              {% include "quality/_school_plan_actions.html" with plan=row.plan actions=row.actions last_version=row.last_version %}
+              <a class="btn-secondary btn-sm" href="{% url 'school_plan_detail' row.plan.pk %}">عرض السجل</a>
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5">لا خطط في هذا العام.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endsection_card %}
+{% endfor %}
+{% endblock %}

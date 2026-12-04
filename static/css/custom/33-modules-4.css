@@ -1717,4 +1717,8 @@ body:has(.rm-page) .site-footer { flex: none; }
   .supfu-rec > textarea { margin-block-end: var(--sp-1); inline-size: 100%; }
   .supfu-ack { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); }
   .supfu-ack > textarea { inline-size: 100%; }
+  /* سجلّ الخطط المدرسية (W-20261204-004) */
+  .schplan-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: flex-start; }
+  .schplan-form { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); margin-block-start: var(--sp-2); min-inline-size: 12rem; }
+  .schplan-sub { padding-inline-start: var(--sp-6); }
 }
