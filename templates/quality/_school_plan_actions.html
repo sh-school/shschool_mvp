@@ -1,0 +1,29 @@
+{# إجراءاتُ صفّ خطة: plan وactions وlast_version وback وreason_max. الصلاحيةُ تُفحص في الخادم أيضًا. #}
+{% if actions.upload %}
+<details>
+  <summary class="btn-secondary btn-sm">رفع</summary>
+  <form method="post" action="{% url 'school_plan_upload' plan.pk %}" enctype="multipart/form-data" class="schplan-form">
+    {% csrf_token %}<input type="hidden" name="back" value="{{ back }}">
+    <label class="sr-only" for="schplan-file-{{ plan.pk }}">ملف الخطة</label>
+    <input type="file" name="file" id="schplan-file-{{ plan.pk }}" class="form-control" required accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,image/*">
+    <button type="submit" class="btn-primary btn-sm">رفع الملف</button>
+  </form>
+</details>
+{% endif %}
+{% if actions.approve and plan.status == "uploaded" %}
+<form method="post" action="{% url 'school_plan_approve' plan.pk %}">
+  {% csrf_token %}<input type="hidden" name="back" value="{{ back }}">
+  <input type="hidden" name="version" value="{{ last_version }}">
+  <button type="submit" class="btn-primary btn-sm">اعتماد</button>
+</form>
+<details>
+  <summary class="btn-secondary btn-sm">إعادة بسبب</summary>
+  <form method="post" action="{% url 'school_plan_return' plan.pk %}" class="schplan-form">
+    {% csrf_token %}<input type="hidden" name="back" value="{{ back }}">
+    <input type="hidden" name="version" value="{{ last_version }}">
+    <label class="sr-only" for="schplan-reason-{{ plan.pk }}">سبب الإعادة</label>
+    <input type="text" name="reason" id="schplan-reason-{{ plan.pk }}" class="form-control" maxlength="{{ reason_max }}" placeholder="سبب الإعادة" required>
+    <button type="submit" class="btn-primary btn-sm">إعادة للتعديل</button>
+  </form>
+</details>
+{% endif %}

@@ -1,0 +1,38 @@
+{% extends "base/base.html" %}
+{% load ui %}
+{% block title %}خططي{% endblock %}
+{% block main_class %}{% page_layout "hub" %}{% endblock %}
+
+{% block breadcrumbs %}
+{% include "components/breadcrumbs.html" with current="خططي" %}
+{% endblock %}
+
+{% block content %}
+{% page_header "خططي" icon="document" %}{% endpage_header %}
+<p class="ui-note">خطط العام {{ year }} المسندة إليك.</p>
+{% section_card "الخطط المسندة" icon="document" flush=True %}
+  <div class="table-wrap table-wrap-scroll">
+    <table class="table" data-no-sort>
+      <thead><tr><th class="supfu-wide">الخطة</th><th>الحالة</th><th>سبب الإعادة</th><th>آخر رفع</th><th>الإجراءات</th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td>{{ row.plan.title }}</td>
+          <td>{{ row.plan.get_status_display }}</td>
+          <td>{{ row.plan.return_reason|default:"—" }}</td>
+          <td>{{ row.last_upload|date:"Y-m-d"|default:"—" }}</td>
+          <td>
+            <div class="schplan-actions">
+              {% include "quality/_school_plan_actions.html" with plan=row.plan actions=row.actions last_version=row.last_version %}
+              <a class="btn-secondary btn-sm" href="{% url 'school_plan_detail' row.plan.pk %}">عرض السجل</a>
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5">لا خطط مسندة إليك</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endsection_card %}
+{% endblock %}

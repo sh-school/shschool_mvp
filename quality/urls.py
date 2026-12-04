@@ -8,6 +8,7 @@ from . import (
     evaluation_views,
     grievance_views,
     observation_views,
+    school_plans_views,
     supervisor_followup_send_views,
     supervisor_followup_views,
     views,
@@ -59,6 +60,39 @@ urlpatterns = [
         "supervisor-follow-ups/<uuid:pk>/delete/",
         supervisor_followup_views.supervisor_followup_delete,
         name="supervisor_followup_delete",
+    ),
+    # ── سجلّ الخطط المدرسية ──────────
+    path("school-plans/", school_plans_views.school_plans_board, name="school_plans_board"),
+    path("school-plans/mine/", school_plans_views.school_plans_mine, name="school_plans_mine"),
+    path(
+        "school-plans/<uuid:pk>/",
+        school_plans_views.school_plan_detail,
+        name="school_plan_detail",
+    ),
+    path(
+        "school-plans/<uuid:pk>/assign/",
+        school_plans_views.school_plan_assign,
+        name="school_plan_assign",
+    ),
+    path(
+        "school-plans/<uuid:pk>/upload/",
+        school_plans_views.school_plan_upload,
+        name="school_plan_upload",
+    ),
+    path(
+        "school-plans/<uuid:pk>/approve/",
+        school_plans_views.school_plan_approve,
+        name="school_plan_approve",
+    ),
+    path(
+        "school-plans/<uuid:pk>/return/",
+        school_plans_views.school_plan_return,
+        name="school_plan_return",
+    ),
+    path(
+        "school-plans/<uuid:pk>/files/<uuid:file_pk>/",
+        school_plans_views.school_plan_download,
+        name="school_plan_download",
     ),
     # ── الإشراف على أداء المعلّم (الملاحظة الصفّية) ──────────
     path("observations/", observation_views.observation_list, name="observation_list"),

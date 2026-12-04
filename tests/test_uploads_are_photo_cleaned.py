@@ -62,6 +62,10 @@ VIA_SERVICE = {
         "quality/evidence_files.py",
         "QualityService.update_procedure_status ← screen_evidence (نافذةُ التحديث، DBT-43)",
     ),
+    "quality/school_plans_views.py::school_plan_upload": (
+        "quality/evidence_files.py",
+        "school_plans_services.upload_file ← screen_evidence (ملفُّ الخطة، W-20261204-004)",
+    ),
 }
 
 #: نماذجُ لا تقبل صورةً أصلاً: مدقّقُ الملفّ `document` (PDF وOffice وtxt) يرفض الامتدادات الصوريّة،
