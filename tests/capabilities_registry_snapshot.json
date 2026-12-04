@@ -1757,6 +1757,19 @@
   "not_inherited_by": []
  },
  {
+  "key": "quality.school_plans_manage",
+  "label": "الخططُ المدرسية: لوحتُها وإسنادُها واعتمادُها (ثمّ تُقصر على قسم الناظر)",
+  "roles": [
+   "principal",
+   "vice_academic",
+   "vice_admin"
+  ],
+  "scope": "المدرسة",
+  "basis": "قرارُ المالك: المديرُ الكلّ، وكلُّ نائبٍ خططَ قسمه (W-20261204-004)",
+  "grant": null,
+  "not_inherited_by": []
+ },
+ {
   "key": "quality.supervisor_followup_view",
   "label": "قراءةُ متابعات الأداء الإداريّ والأكاديميّ",
   "roles": [

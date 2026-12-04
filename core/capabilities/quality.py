@@ -65,6 +65,12 @@ def quality_capabilities(shared: Shared) -> list[Capability]:
             basis="W-20261128-009: حارسُ شاشات الإنشاء والتعديل والإرسال والحذف",
         ),
         _cap(
+            "quality.school_plans_manage",
+            "الخططُ المدرسية: لوحتُها وإسنادُها واعتمادُها (ثمّ تُقصر على قسم الناظر)",
+            P.SCHOOL_PLANS_MANAGE,
+            basis="قرارُ المالك: المديرُ الكلّ، وكلُّ نائبٍ خططَ قسمه (W-20261204-004)",
+        ),
+        _cap(
             "quality.supervisor_followup_view",
             "قراءةُ متابعات الأداء الإداريّ والأكاديميّ",
             P.SUPERVISOR_FOLLOWUP_MANAGE | P.ACADEMIC_FOLLOWUP_MANAGE,

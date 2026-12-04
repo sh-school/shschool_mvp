@@ -1,5 +1,5 @@
 {% load privacy brand_tags icons %}
-{% load navigation assets monthly_report schedule_filters %}
+{% load navigation assets monthly_report schedule_filters school_plans_tags %}
 {% load ux_survey_tags %}
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -762,7 +762,7 @@ m-student-affairs، m-student-info) تُرسَم في DOM بلا زرٍّ يفت
   {% if role != "vice_academic" and request.user|can_open:"supervisor_followup_list" %}<a href="{% url 'supervisor_followup_list' %}?form=14" role="menuitem">فني تقنية المعلومات</a>{% endif %}
   </div>
   <div class="sd-section sd-section--wide">
-  <span class="sd-item-soon" role="menuitem" aria-disabled="true">الخطط المدرسية<span class="sr-only"> — قريبًا</span></span>
+  {% if request.user|can_open:"school_plans_board" %}<a href="{% url 'school_plans_board' %}" role="menuitem">الخطط المدرسية</a>{% endif %}
   <span class="sd-item-soon" role="menuitem" aria-disabled="true">متابعات الوزارة<span class="sr-only"> — قريبًا</span></span>
   </div>
 </div>
@@ -1293,7 +1293,7 @@ is_staff/is_developer/is_leadership) فتُظهر لكلٍّ ما يملكه ه�
   {% endif %}
   {% if request.user|can_open:"staff_affairs:my_permits" %}
   <a href="{% url 'staff_affairs:my_permits' %}">{% icon "leave" %} أذوناتي</a>
-  {% endif %}
+  {% endif %}{% if request.user|owns_school_plan %}<a href="{% url 'school_plans_mine' %}">{% icon "document" %} خططي</a>{% endif %}
   {% if request.user|can_open:"change_password" %}
   <a href="{% url 'change_password' %}">{% icon "password" %} تغيير كلمة المرور</a>
   {% endif %}
