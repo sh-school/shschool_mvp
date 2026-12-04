@@ -1,0 +1,29 @@
+name: طلب ميزة
+description: اقتراح ميزة أو تحسين للمنصّة
+title: "[ميزة]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **تنبيه: لا تُرفق بيانات حقيقية.** لا أسماء طلبة، ولا أرقام شخصية، ولا لقطات شاشة فيها بيانات حقيقية.
+        البلاغات الأمنية تُرسل عبر SECURITY.md لا عبر هذا النموذج.
+  - type: textarea
+    id: problem
+    attributes:
+      label: المشكلة
+      description: ما المشكلة أو الحاجة التي تريد معالجتها.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: الاقتراح
+      description: ما الحل أو التغيير المقترح.
+    validations:
+      required: true
+  - type: textarea
+    id: beneficiaries
+    attributes:
+      label: من يستفيد
+      description: الدور أو الفئة التي ستستفيد من الميزة.
