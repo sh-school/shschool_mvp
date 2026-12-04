@@ -1,0 +1,53 @@
+name: بلاغ عن خلل
+description: الإبلاغ عن خلل في صفحة من المنصّة
+title: "[خلل]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **تنبيه: لا تُرفق بيانات حقيقية.** لا أسماء طلبة، ولا أرقام شخصية، ولا لقطات شاشة فيها بيانات حقيقية.
+        البلاغات الأمنية تُرسل عبر SECURITY.md لا عبر هذا النموذج.
+  - type: input
+    id: page
+    attributes:
+      label: الصفحة أو الرابط
+      description: المسار أو رابط الصفحة التي ظهر فيها الخلل.
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: ما حدث
+      description: وصف ما ظهر فعلًا.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: ما كان متوقّعًا
+      description: ما الذي كان ينبغي أن يحدث.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: خطوات الإعادة
+      description: الخطوات المرقّمة لإعادة الظاهرة، دون بيانات حقيقية.
+  - type: dropdown
+    id: role
+    attributes:
+      label: الدور
+      options:
+        - معلم
+        - منسق
+        - مشرف
+        - إداري
+        - ولي أمر
+        - طالب
+        - أخرى
+  - type: input
+    id: browser
+    attributes:
+      label: المتصفح والجهاز
+      description: مثل اسم المتصفح وإصداره ونوع الجهاز.
