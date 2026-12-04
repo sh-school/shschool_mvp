@@ -20,7 +20,9 @@ from tests.test_schedule_lab import YEAR, small_school  # noqa: F401 — fixture
 pytestmark = pytest.mark.django_db
 
 #: سقفُ استعلامات فتح الصفحة بتوليدٍ من V2 ومقاييسُه مخزَّنة — معلَنٌ ويُرفع بقرارٍ لا بصمت.
-PAGE_QUERY_CAP = 45  # المقيس 42 (بينها وسطاء المصادقة والمدرسة)
+# رُفع 45 → 46 (W-20261204-004): رابطُ «خططي» في القالب الأساس يسأل «أله خطة؟» باستعلامٍ واحدٍ عند
+# برود المخزَّن، ثمّ يُحفظ الجوابُ عشرَ دقائق.
+PAGE_QUERY_CAP = 46
 
 
 def _roundtrip(value):
