@@ -66,6 +66,14 @@ VIA_SERVICE = {
         "quality/evidence_files.py",
         "school_plans_services.upload_file ← screen_evidence (ملفُّ الخطة، W-20261204-004)",
     ),
+    "quality/ministry_followups_views.py::ministry_followup_edit": (
+        "quality/evidence_files.py",
+        "ministry_followups_services.save_followup ← screen_evidence (مرفقاتُ المتابعة، W-20261204-005)",
+    ),
+    "quality/ministry_followups_views.py::ministry_recommendation_update": (
+        "quality/evidence_files.py",
+        "ministry_followups_services.update_recommendation ← screen_evidence (دليلُ التوصية)",
+    ),
 }
 
 #: نماذجُ لا تقبل صورةً أصلاً: مدقّقُ الملفّ `document` (PDF وOffice وtxt) يرفض الامتدادات الصوريّة،

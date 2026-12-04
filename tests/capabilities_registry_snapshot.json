@@ -1770,6 +1770,19 @@
   "not_inherited_by": []
  },
  {
+  "key": "quality.ministry_followups_manage",
+  "label": "متابعاتُ الوزارة: لوحتُها وتسجيلُها وتوصياتُها (ثمّ تُقصر على قسم الناظر)",
+  "roles": [
+   "principal",
+   "vice_academic",
+   "vice_admin"
+  ],
+  "scope": "المدرسة",
+  "basis": "قرارُ المالك: المديرُ الكلّ، وكلُّ نائبٍ جهاتِ قسمه (W-20261204-005)",
+  "grant": null,
+  "not_inherited_by": []
+ },
+ {
   "key": "quality.supervisor_followup_view",
   "label": "قراءةُ متابعات الأداء الإداريّ والأكاديميّ",
   "roles": [

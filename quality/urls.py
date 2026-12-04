@@ -7,6 +7,7 @@ from django.urls import path
 from . import (
     evaluation_views,
     grievance_views,
+    ministry_followups_views,
     observation_views,
     school_plans_views,
     supervisor_followup_send_views,
@@ -60,6 +61,52 @@ urlpatterns = [
         "supervisor-follow-ups/<uuid:pk>/delete/",
         supervisor_followup_views.supervisor_followup_delete,
         name="supervisor_followup_delete",
+    ),
+    # ── متابعاتُ الوزارة ──────────
+    path(
+        "ministry-follow-ups/",
+        ministry_followups_views.ministry_followups_board,
+        name="ministry_followups_board",
+    ),
+    path(
+        "ministry-follow-ups/new/",
+        ministry_followups_views.ministry_followup_new,
+        name="ministry_followup_new",
+    ),
+    path(
+        "ministry-follow-ups/my-recommendations/",
+        ministry_followups_views.ministry_recommendations_mine,
+        name="ministry_recommendations_mine",
+    ),
+    path(
+        "ministry-follow-ups/recommendations/<uuid:pk>/update/",
+        ministry_followups_views.ministry_recommendation_update,
+        name="ministry_recommendation_update",
+    ),
+    path(
+        "ministry-follow-ups/recommendations/<uuid:pk>/evidence/",
+        ministry_followups_views.ministry_recommendation_evidence,
+        name="ministry_recommendation_evidence",
+    ),
+    path(
+        "ministry-follow-ups/<uuid:pk>/",
+        ministry_followups_views.ministry_followup_detail,
+        name="ministry_followup_detail",
+    ),
+    path(
+        "ministry-follow-ups/<uuid:pk>/edit/",
+        ministry_followups_views.ministry_followup_edit,
+        name="ministry_followup_edit",
+    ),
+    path(
+        "ministry-follow-ups/<uuid:pk>/delete/",
+        ministry_followups_views.ministry_followup_delete,
+        name="ministry_followup_delete",
+    ),
+    path(
+        "ministry-follow-ups/<uuid:pk>/files/<uuid:file_pk>/",
+        ministry_followups_views.ministry_followup_download,
+        name="ministry_followup_download",
     ),
     # ── سجلّ الخطط المدرسية ──────────
     path("school-plans/", school_plans_views.school_plans_board, name="school_plans_board"),
