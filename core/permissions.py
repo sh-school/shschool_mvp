@@ -272,6 +272,8 @@ ACADEMIC_FOLLOWUP_MANAGE = {"principal", "vice_academic"}
 LEADERSHIP_FOLLOWUP_MANAGE = {"principal"}
 # سجلُّ الخطط المدرسية (W-20261204-004): ثمّ يُقصر كلُّ نائبٍ على خطط قسمه.
 SCHOOL_PLANS_MANAGE = {"principal", "vice_academic", "vice_admin"}
+# متابعاتُ الوزارة (W-20261204-005): ثمّ يُقصر كلُّ نائبٍ على جهات قسمه.
+MINISTRY_FOLLOWUPS_MANAGE = {"principal", "vice_academic", "vice_admin"}
 
 # ── الإشراف على أداء المعلّم (الملاحظة الصفّية) ──────────────────────
 # من يُجري الزيارة الإشرافية (الزائر)

@@ -6,9 +6,16 @@ from typing import Any
 
 from django import template
 
+from quality.ministry_followups_selectors import has_pending_recommendations
 from quality.school_plans_selectors import owns_plan_this_year
 
 register = template.Library()
+
+
+@register.filter
+def has_ministry_recommendations(user: Any) -> bool:
+    """رابطُ «توصياتي الوزارية»: لمن له توصيةٌ غيرُ منفّذة (W-20261204-005)."""
+    return bool(user and user.is_authenticated) and has_pending_recommendations(user)
 
 
 @register.filter

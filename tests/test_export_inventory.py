@@ -16,6 +16,8 @@ UNLOGGED_FILE_RESPONSES = {
     "docs_viewer/views.py::asset": "أصولُ وثائقَ المنصّة الثابتة (صورٌ) لا بياناتَ شخصيّة.",
     "governance/views_media.py::serve_db_file": "خدمةُ ملفٍّ مخزَّنٍ بتفويض fail-closed؛ ليست تصديراً (تُقدَّم المرفقاتُ لأصحابها).",
     "quality/school_plans_views.py::school_plan_download": "ملفُّ خطةٍ مرفوعٌ لمدير قسمها أو صاحبها؛ ليس تصديراً، وكلُّ تنزيلٍ يُدقَّق (log_download).",
+    "quality/ministry_followups_views.py::ministry_followup_download": "مرفقُ متابعةٍ وزارية لمدير قسمها؛ ليس تصديراً، وكلُّ تنزيلٍ يُدقَّق (log_download).",
+    "quality/ministry_followups_views.py::ministry_recommendation_evidence": "دليلُ توصيةٍ لمسؤولها أو مدير قسمها؛ ليس تصديراً، وكلُّ تنزيلٍ يُدقَّق (log_download).",
     "student_affairs/views.py::protected_media": "خدمةُ مرفقٍ محميّ بتفويض الدور والجناح؛ ليست تصديراً.",
     "wings/views_excuse_document.py::excuse_document": "عرضُ مستندِ عذرٍ مرفوعٍ بتفويض الجناح؛ ليس تصديراً.",
 }

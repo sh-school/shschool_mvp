@@ -71,6 +71,12 @@ def quality_capabilities(shared: Shared) -> list[Capability]:
             basis="قرارُ المالك: المديرُ الكلّ، وكلُّ نائبٍ خططَ قسمه (W-20261204-004)",
         ),
         _cap(
+            "quality.ministry_followups_manage",
+            "متابعاتُ الوزارة: لوحتُها وتسجيلُها وتوصياتُها (ثمّ تُقصر على قسم الناظر)",
+            P.MINISTRY_FOLLOWUPS_MANAGE,
+            basis="قرارُ المالك: المديرُ الكلّ، وكلُّ نائبٍ جهاتِ قسمه (W-20261204-005)",
+        ),
+        _cap(
             "quality.supervisor_followup_view",
             "قراءةُ متابعات الأداء الإداريّ والأكاديميّ",
             P.SUPERVISOR_FOLLOWUP_MANAGE | P.ACADEMIC_FOLLOWUP_MANAGE,
