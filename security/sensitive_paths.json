@@ -98,6 +98,17 @@
       ]
     }
   },
+  "owner_label_required_when_diff_touches": {
+    "label": "تعديل-بوابة",
+    "paths": [
+      ".github/**",
+      "scripts/deploy_window.py",
+      "scripts/auto_merge_gate.py",
+      "scripts/ci_needs_gate.py",
+      "scripts/ci_sensitive_paths.py",
+      "security/sensitive_paths.json"
+    ]
+  },
   "timeout_hours": 4,
   "on_timeout": {
     "non_mandatory": "تمضي بوسم «لم تُراجَع أمنيّاً»",

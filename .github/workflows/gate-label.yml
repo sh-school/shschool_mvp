@@ -1,0 +1,57 @@
+# ══════════════════════════════════════════════════════
+#  حارسُ وسم تعديل البوّابة (REP-22): طلبٌ يمسّ مسارات البوّابة لا يُدمج إلا بوسم «تعديل-بوابة» يضعه المالك.
+#  المسارُ والوسمُ في security/sensitive_paths.json (المفتاحُ owner_label_required_when_diff_touches)
+#  والمنطقُ كلُّه في scripts/ci_sensitive_paths.py (أمرٌ فرعيّ gate)، وتحرسه tests/test_ci_gate_label.py.
+#  الأداةُ والقائمةُ من فرع الأساس لا من رأس الطلب، فطلبٌ يعدّلهما لا يعطّل الحارس.
+#  لا تُضاف إلى needs في quality-gate.yml: أحداثُ الوسم لا تعيد تشغيله، وجعلُها فحصاً مطلوباً
+#  في قاعدة merge-queue-main إعدادٌ يملكه المالك.
+# ══════════════════════════════════════════════════════
+
+name: حارسُ وسم تعديل البوّابة
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+    branches: [main]
+  merge_group:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  gate-label:
+    name: وسمُ تعديل البوّابة
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: مساراتُ البوّابة تحتاج وسمَ المالك
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          HEAD_REF: ${{ github.event.merge_group.head_ref }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$EVENT" = "merge_group" ]; then
+            BASE="$BASE_SHA"
+          else
+            git fetch --no-tags origin "$BASE_REF"
+            BASE="origin/$BASE_REF"
+          fi
+          # الأداةُ نفسُها من فرع الأساس لا من رأس الطلب
+          TOOL="$(mktemp)"
+          if ! git show "$BASE:scripts/ci_sensitive_paths.py" > "$TOOL"; then
+            echo "::error::scripts/ci_sensitive_paths.py غائبةٌ في فرع الأساس"
+            exit 2
+          fi
+          if [ "$EVENT" = "merge_group" ]; then
+            python3 "$TOOL" gate --base "$BASE" --head-ref "$HEAD_REF" --repo "$REPO"
+          else
+            python3 "$TOOL" gate --base "$BASE" --pr "$PR_NUMBER" --repo "$REPO"
+          fi
