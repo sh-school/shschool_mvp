@@ -32,6 +32,8 @@
 |---|---|---|---|---|---|
 | [ext_delegation_hr_law_art53_2026-10-23.md](ext_delegation_hr_law_art53_2026-10-23.md) | http://www.almeezan.qa/LawView.aspx?opt&LawID=7102 | 2026-10-23 | نصٌّ نظاميّ (المادة 53 الندب) | متوسطة — لم يُفحص تعديل 2025 ولا اللائحة | حرفيٌّ بالمعنى بإعادة ترتيب كلمات الاستخراج؛ يُطابَق على الميزان |
 | [ext_hr_law_2025_amendment_secondment_2026-10-23.md](ext_hr_law_2025_amendment_secondment_2026-10-23.md) | https://www.qu.edu.qa/en-us/Colleges/health/clinical-operations-and-engagement/Documents/Law_2025_25.pdf + Cabinet%20Decision_2025_34.pdf | 2026-10-23 | نصٌّ نظاميّ (قانون 25/2025 وقرار 34/2025) + تحليل ثانوي | متوسطة إلى عالية للاستنتاج السلبي؛ اللائحة الأصلية لم تُقرأ | ملخّص؛ يُطابَق على الميزان |
+| [ext_attendance_excuse_retention_2026-10-04.md](ext_attendance_excuse_retention_2026-10-04.md) | https://www.almeezan.qa/LawView.aspx?opt=&LawID=7121&language=ar + IRMS (ممارسة مقارنة) | 2026-10-04 | بحث خارجي: مدة الاحتفاظ بأسباب الغياب الصحية والأسرية (القانون 13/2016 م10) | متوسطة؛ لا نصّ قطريّ بمدة | ملخّص |
+| [ext_session_timeout_2026-10-05.md](ext_session_timeout_2026-10-05.md) | NIST SP 800-63B، OWASP ASVS 4.0.3، WCAG 2.2 | 2026-10-05 | بحث خارجي: مهلة الجلسة (خمول ومطلقة) وحفظ مسوّدة النماذج، مع قراءة إعدادات المنصّة يومها | عالية للمعايير، منخفضة للنصّ القطري | ملخّص، واقتباسات غير مضمونة الحرفية |
 
 ## ⚠️ تعارضات وفجوات تحتاج قراراً هندسياً قبل الترميز
 
