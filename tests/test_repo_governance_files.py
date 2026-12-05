@@ -21,6 +21,7 @@ TEMPLATES = ROOT / ".github" / "ISSUE_TEMPLATE"
 BUG_REPORT = TEMPLATES / "bug_report.yml"
 FEATURE_REQUEST = TEMPLATES / "feature_request.yml"
 CONFIG = TEMPLATES / "config.yml"
+CODEOWNERS = ROOT / ".github" / "CODEOWNERS"
 
 ADVISORY_URL = "https://github.com/sh-school/shschool_mvp/security/advisories/new"
 COVENANT_URL = "https://www.contributor-covenant.org/version/2/1/code_of_conduct/"
@@ -152,3 +153,40 @@ def test_code_of_conduct_credits_contributor_covenant_2_1() -> None:
 def test_contributing_links_to_code_of_conduct() -> None:
     """CONTRIBUTING.md يُحيل إلى مدوّنة السلوك برابطٍ نسبيّ."""
     assert "](CODE_OF_CONDUCT.md)" in _text(CONTRIBUTING)
+
+
+def _codeowners_rules() -> dict[str, list[str]]:
+    """قواعد CODEOWNERS مفهرسةً بمسارها (تُتجاهل التعليقات والأسطر الفارغة)."""
+    rules: dict[str, list[str]] = {}
+    for line in _text(CODEOWNERS).splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        pattern, *owners = stripped.split()
+        rules[pattern] = owners
+    return rules
+
+
+def test_codeowners_covers_github_and_deploy_window() -> None:
+    """CODEOWNERS فيه `/.github/**` و`/scripts/deploy_window.py`، ولكلٍّ مالكٌ واحدٌ على الأقل يبدأ بـ@ (REP-22)."""
+    rules = _codeowners_rules()
+    for pattern in ("/.github/**", "/scripts/deploy_window.py"):
+        assert pattern in rules, f"CODEOWNERS لا يغطّي {pattern}"
+        owners = rules[pattern]
+        assert owners and any(
+            owner.startswith("@") for owner in owners
+        ), f"{pattern} بلا مالكٍ يبدأ بـ@"
+
+
+def test_codeowners_explicit_paths_exist_in_repo() -> None:
+    """كلّ مسارٍ صريحٍ بلا نجمةٍ في CODEOWNERS موجودٌ في المستودع، فلا يغطّي ملفًّا محذوفًا."""
+    for pattern in _codeowners_rules():
+        if "*" in pattern:
+            continue
+        path = ROOT / pattern.lstrip("/")
+        assert path.exists(), f"CODEOWNERS يغطّي مسارًا غير موجود: {pattern}"
+
+
+def test_codeowners_has_no_email_address() -> None:
+    """لا عنوان بريدٍ إلكترونيٍّ في CODEOWNERS (المستودع عامّ)."""
+    assert EMAIL_RE.search(_text(CODEOWNERS)) is None, "CODEOWNERS يحوي بريداً"
