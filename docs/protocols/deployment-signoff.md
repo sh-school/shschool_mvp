@@ -1,225 +1,77 @@
-# Deployment Sign-Off Protocol / بروتوكول اعتماد النشر
+# اعتماد النشر على الإنتاج: المسار كما يجري فعلاً
 
-> **Catalyst / المحفز:** Railway Production Incident - deployment without proper review caused production downtime.
-> This protocol exists to ensure NO production deployment happens without formal multi-department approval.
+> **الحالة:** هذه الوثيقة تصف اعتماد النشر كما يجري فعلاً. حلّت محلّ بروتوكول الأقسام الثلاثة بقرار المالك 2026-12-05، لأن المشروع بلا أقسام بهذا الاسم. ما يلي هو البوّابة الفعلية، وكل خطوة فيها تُحال إلى الملف الذي يفرضها.
 
----
+## 1. ما يسبق النشر
 
-## 1. Purpose / الهدف
+لا يصل تغيير إلى الإنتاج إلا بعد المراحل الآتية بهذا الترتيب. الوثيقة لا تنسخ أرقام المراحل ولا أوقاتها؛ الأرقام والأوقات في ملفاتها نفسها.
 
-This protocol establishes a mandatory sign-off process requiring **three departments** (DevOps, QA, Operations) to formally approve any production deployment. No exceptions.
+### 1.1 مسار الطلب ومراحله
 
-هذا البروتوكول يُلزم بالحصول على موافقة رسمية من **ثلاثة أقسام** (DevOps، ضمان الجودة، العمليات) قبل أي نشر على بيئة الإنتاج. بدون استثناءات.
+`docs/governance/flow.md` يحدد متى يُدفع التغيير وما يسبق الدفع:
 
----
+- المالك يعاين العمل على المعاينة المحلية ويسجّل اعتماده على رأس بعينه. صمت المالك ليس اعتماداً.
+- بعد إعلان «جاهز للمعاينة» يُجمَّد الرأس: لا إيداع عليه إلا لملاحظة من المالك أو لفشل فحص، وكل إيداع بعده يُبطل الاعتماد ما لم يكن من الاستثناءات المسمّاة في الملف.
+- الدفع يكون فور أن يثبت الاعتماد على الرأس نفسه، ولا إيداع بين الفحص والدفع.
+- فتح طلب الدمج ودمجه ونشره من جهة واحدة مخوّلة بذلك، ووصف الطلب يحمل سطر الاعتماد بالرأس المطابق.
 
-## 2. Rule: No Deploy Without Completed Checklist
+### 1.2 فحوص الطلب وبوّابة الجودة
 
-**MANDATORY / إلزامي:**
-- A deployment CANNOT proceed unless ALL checklist items are marked complete.
-- ALL three department leads must sign off with name, date, and explicit approval.
-- Any single "NO" or incomplete item blocks the entire deployment.
+`.github/workflows/quality-gate.yml` يعمل على الطلب وعلى طابور الدمج، وفيه:
 
-**لا يُسمح بأي نشر على الإنتاج بدون إكمال الشيك ليست بالكامل واعتماد الأقسام الثلاثة.**
+- **التصنيف:** إن لم يمسّ الطلب واجهةً تُتخطّى فحوص المتصفح الثقيلة، وإن كان وثائقياً فقط لا يُشغَّل إلا قارئو الوثائق من الاختبارات.
+- **الاختبارات والتغطية:** `pytest-shards` تقسم الاختبارات على مجموعات متوازية، ثم `test-coverage` يتحقق أن المجموعات غطّت الاختبارات كلها ويحكم بعتبة التغطية المكتوبة في `pyproject.toml`.
+- **إعادة استعمال الفحص في الطابور:** إن طابقت شجرة «main + الطلب» شجرةً سبق فحصها على الطلب نفسه، تُتخطّى مجموعة الاختبارات.
+- **التنسيق والأنواع:** `ruff` للـlint والتنسيق، و`mypy` بسقّاطة تمنع زيادة الأخطاء المسجّلة في كل ملف.
+- **الهجرات:** `migration-linter` يرفض الهجرة التي تحذف عموداً أو جدولاً أو تعيد تسميته، أو تضيف `NOT NULL` بلا قيمة افتراضية، دون مرحلة توسيع قبلها.
+- **التعقيد والأسرار:** `radon` يفشل عند التعقيد الحلقي البالغ، و`detect-secrets` يُسقط البوّابة على أي سرّ جديد ليس في `.secrets.baseline`.
+- **الوصوليّة:** `axe-a11y` يفحص صفحات حيّة في متصفح حقيقي عند لمس الواجهة.
+- **الحكم النهائي:** وظيفة `gate-summary` هي الفحص الإلزامي في حماية main. تنجح إن نجحت كل مهمة في `needs`، والحكم في `scripts/ci_needs_gate.py`، والإعفاءات المعلَّلة فيه وحده.
 
----
+### 1.3 الأدلّة وسطر الاعتماد
 
-## 3. Pre-Deployment Checklist (20+ Items) / قائمة ما قبل النشر
+- `.github/workflows/pr-evidence.yml` يعلّق على كل طلب تعليقاً واحداً يُحدَّث في مكانه، فيه مسارات الخطورة والهجرات وسطر الاعتماد والمسارات الممنوعة من الدمج الآلي. التعليق عبر `scripts/pr_evidence.py`، وهو معلوماتي لا يمنع دمجاً.
+- الوظيفة `sensitive-paths` في الملف نفسه تُعلّم الطلب الذي يمسّ المسارات المدرجة في `security/sensitive_paths.json` وتعلّق عليه، ولا تحجب الدمج.
+- `.github/workflows/pr-approval-head.yml` يفحص عبر `scripts/pr_approval_head_check.py` أن وصف الطلب يحمل سطر اعتماد على رأسه الحالي. وهو في مرحلة المراقبة: يفشل فعلاً لكنه ليس من مهام البوّابة بعد، فلا يُسقط الدمج.
 
-### A. Code & Build / الكود والبناء
-| #  | Item / البند | Status | Verified By |
-|----|-------------|--------|-------------|
-| 1  | All PRs merged and code-reviewed / جميع الـ PRs مدمجة ومراجعة | [ ] | |
-| 2  | No open critical/blocker bugs / لا توجد أخطاء حرجة مفتوحة | [ ] | |
-| 3  | Build succeeds on CI/CD pipeline / البناء ناجح على CI/CD | [ ] | |
-| 4  | All environment variables verified / جميع متغيرات البيئة مُتحقق منها | [ ] | |
-| 5  | Secret keys rotated if needed / تدوير المفاتيح السرية إذا لزم | [ ] | |
-| 6  | Dependencies audited (no critical vulnerabilities) / مراجعة التبعيات | [ ] | |
+### 1.4 طابور الدمج ونافذة النشر
 
-### B. Testing & QA / الاختبار وضمان الجودة
-| #  | Item / البند | Status | Verified By |
-|----|-------------|--------|-------------|
-| 7  | Unit tests passing (>90% coverage) / اختبارات الوحدة ناجحة | [ ] | |
-| 8  | Integration tests passing / اختبارات التكامل ناجحة | [ ] | |
-| 9  | E2E/smoke tests passing / اختبارات E2E ناجحة | [ ] | |
-| 10 | Performance/load test completed / اختبار الأداء مكتمل | [ ] | |
-| 11 | Security scan completed (no high/critical) / فحص أمني مكتمل | [ ] | |
-| 12 | Staging environment tested and verified / بيئة التجربة مختبرة | [ ] | |
+`scripts/deploy_window.py` يُفرض على حدث طابور الدمج وحده:
 
-### C. Database & Infrastructure / قاعدة البيانات والبنية التحتية
-| #  | Item / البند | Status | Verified By |
-|----|-------------|--------|-------------|
-| 13 | Database migrations tested on staging / الهجرات مختبرة على staging | [ ] | |
-| 14 | Database backup taken before deploy / نسخة احتياطية مأخوذة | [ ] | |
-| 15 | Rollback migration tested / هجرة التراجع مختبرة | [ ] | |
-| 16 | Infrastructure capacity verified / سعة البنية التحتية مُتحقق منها | [ ] | |
+- يمنع الدمج إلى main في ساعات الدوام المحددة في ثوابته، مع هامش قبل بدايتها.
+- الطلب الموسوم بوسم الإصلاح العاجل (`نشر-عاجل`) يمرّ حتى في ساعات المنع.
+- خارج الطابور لا يمنع شيئاً، ويكتب رسالة توضيحية فقط.
 
-### D. Operations & Readiness / العمليات والجاهزية
-| #  | Item / البند | Status | Verified By |
-|----|-------------|--------|-------------|
-| 17 | Rollback plan documented and tested / خطة التراجع موثقة ومختبرة | [ ] | |
-| 18 | Monitoring/alerting configured / المراقبة والتنبيهات مُعدة | [ ] | |
-| 19 | On-call engineer assigned / مهندس الطوارئ مُعين | [ ] | |
-| 20 | Communication plan ready (stakeholders notified) / خطة التواصل جاهزة | [ ] | |
-| 21 | Deployment window approved (low-traffic period) / نافذة النشر معتمدة | [ ] | |
-| 22 | Feature flags configured if applicable / أعلام الميزات مُعدة | [ ] | |
-| 23 | Health check endpoints verified / نقاط فحص الصحة مُتحقق منها | [ ] | |
-| 24 | Documentation updated (changelog, API docs) / التوثيق محدث | [ ] | |
+`.claude/rules/deploy-window.md` يُحمَّل عند لمس ملفات النشر، وفيه:
 
----
+- إعادة تشغيل الخادم تقطع الطلبات المفتوحة، فيُراعى توقيتها، والهجرات آمنة ضمن أمر ما قبل النشر (`preDeployCommand`).
+- رفع اسم ذاكرة عامل الخدمة (`CACHE_NAME`) يُبطل النسخ القديمة على أجهزة المستخدمين دون حاجة إلى تحديث يدوي.
+- نافذة مفتوحة خارج الدوام مقرّرة وغير مفعّلة، ولا تُفعَّل إلا بأمر صريح من المالك بعد تجربة تراجع موثّقة.
 
-## 4. Sign-Off Template / نموذج الاعتماد
+## 2. النشر وما بعده
 
-```
-=============================================================
-DEPLOYMENT SIGN-OFF FORM / نموذج اعتماد النشر
-=============================================================
+### 2.1 النشر اليدوي
 
-Project / المشروع: SchoolOS
-Version / الإصدار: ___________
-Deployment Date / تاريخ النشر: ___________
-Deployment Window / نافذة النشر: ___________ to ___________
-Target Environment / البيئة المستهدفة: Production / الإنتاج
+`.github/workflows/deploy-railway.yml` يعمل يدوياً فقط (`workflow_dispatch`)، والنشر التلقائي عند الدمج مقطوع في خدمات Railway كما ينص الملف. فالترقية تُشغَّل بعد الدمج، لا تقع عنده.
 
--------------------------------------------------------------
-DEPARTMENT APPROVALS / اعتمادات الأقسام
--------------------------------------------------------------
+- **`preflight`:** فحوص لا تحتاج قاعدة بيانات: استيراد الحزم الأساسية، وأن `Procfile` يشغّل daphne على `$PORT`، ووجود إعداد رأس HTTPS في إعدادات الإنتاج، وأن إعداد Railway يصرّح بفحص الصحة، وأن جمع الملفات الثابتة يمرّ بلا أخطاء، وأن لا هجرة ناقصة. الاختبارات لا تُشغَّل هنا لأنها في بوّابة الجودة على الـcommit نفسه.
+- **`post-deploy-canary`:** يتحقق أن الـcommit المنشور صار هو ما يخدمه `/health/`، وأن `/auth/login/` تُرسم بالحالة 200.
+- **`smoke-test`:** بعد الكناري يفحص `/health/` و`/auth/login/` وأن الجذر يُرجع HTML. فشل `/health/` أو `/auth/login/` يُسقط الوظيفة.
+- **الفشل والنجاح:** الفشل يفتح قضية بوسم `deploy-failure` أو يعلّق على المفتوحة منها. النجاح يغلق القضايا المفتوحة ويسجّل حالة نشر على GitHub.
 
-1. DevOps Department / قسم DevOps
-   Name / الاسم: ___________________________
-   Title / المسمى: ___________________________
-   Date / التاريخ: ___________________________
-   Decision / القرار: [ ] APPROVED  [ ] REJECTED
-   Signature / التوقيع: ___________________________
-   Notes / ملاحظات: ___________________________
+### 2.2 كناري ما بعد النشر
 
-2. QA Department / قسم ضمان الجودة
-   Name / الاسم: ___________________________
-   Title / المسمى: ___________________________
-   Date / التاريخ: ___________________________
-   Decision / القرار: [ ] APPROVED  [ ] REJECTED
-   Signature / التوقيع: ___________________________
-   Notes / ملاحظات: ___________________________
+`.github/workflows/post-deploy-canary.yml` يعمل عند كل حالة نشر ناجحة من Railway على بيئة الإنتاج، سواء أُطلقت بأمر الترقية اليدوي أم بأي نشر آخر تُنشئه Railway في GitHub. يشغّل `scripts/canary-check.sh` على الـcommit المنشور، فإن فشل يفتح القضية أو يعلّق عليها، وإن نجح يغلقها.
 
-3. Operations Department / قسم العمليات
-   Name / الاسم: ___________________________
-   Title / المسمى: ___________________________
-   Date / التاريخ: ___________________________
-   Decision / القرار: [ ] APPROVED  [ ] REJECTED
-   Signature / التوقيع: ___________________________
-   Notes / ملاحظات: ___________________________
+### 2.3 التراجع
 
--------------------------------------------------------------
-FINAL AUTHORIZATION / التفويض النهائي
--------------------------------------------------------------
-All 3 departments approved: [ ] YES  [ ] NO
-Authorized to deploy: [ ] YES  [ ] NO
+`.github/workflows/rollback.yml` يعمل يدوياً فقط، وله وضعان:
 
-Authorized By / اعتمد بواسطة: ___________________________
-Date / التاريخ: ___________________________
-=============================================================
-```
+- **الوضع الافتراضي:** يفتح طلب دمج جديداً يجعل شجرة main مطابقة لشجرة الـcommit المستهدف. الإيداع الجديد يُضاف فوق التاريخ ولا يحذفه، ويمرّ على البوّابات كأي طلب. دمجه يدفع Railway إلى نشر الشجرة المستعادة.
+- **وضع التحقّق فقط (`verify_only`):** لا يفتح طلباً، بل يقارن الـcommit الذي يخدمه `/health/` بالمستهدف.
 
----
+الهجرات لا تُعكس تلقائياً، ووصف طلب التراجع ينبّه إلى مراجعتها قبل الدمج. وإن كان GitHub نفسه معطوباً فالطريق اليدوي من لوحة Railway، وهو مكتوب في رأس الملف.
 
-## 5. Rollback Plan Requirement / متطلبات خطة التراجع
+## 3. ما ليس في هذا المسار
 
-Every deployment MUST have a documented rollback plan BEFORE sign-off. The plan must include:
-
-كل عملية نشر يجب أن يكون لها خطة تراجع موثقة قبل الاعتماد:
-
-| Requirement / المتطلب | Details / التفاصيل |
-|----------------------|-------------------|
-| **Rollback trigger criteria** / معايير تفعيل التراجع | What conditions trigger a rollback (e.g., error rate >5%, response time >3s) |
-| **Rollback method** / طريقة التراجع | Exact steps to revert (redeploy previous version, revert migration, etc.) |
-| **Rollback owner** / المسؤول عن التراجع | Named individual responsible for executing rollback |
-| **Estimated rollback time** / الوقت المتوقع للتراجع | Maximum acceptable time to complete rollback |
-| **Data rollback strategy** / استراتيجية تراجع البيانات | How to handle data changes made between deploy and rollback |
-| **Rollback tested on staging** / التراجع مُختبر على staging | Proof that rollback was successfully tested |
-| **Communication during rollback** / التواصل أثناء التراجع | Who to notify and how |
-
----
-
-## 6. Post-Deployment Verification Steps / خطوات التحقق بعد النشر
-
-Execute within **30 minutes** of deployment completion:
-
-يتم تنفيذها خلال **30 دقيقة** من اكتمال النشر:
-
-| Step | Action / الإجراء | Owner | Status |
-|------|-----------------|-------|--------|
-| 1 | Verify application health check endpoints return 200 / التحقق من نقاط الصحة | DevOps | [ ] |
-| 2 | Run smoke tests against production / تشغيل اختبارات الدخان | QA | [ ] |
-| 3 | Verify database migrations applied correctly / التحقق من الهجرات | DevOps | [ ] |
-| 4 | Check error rates in monitoring dashboard / مراجعة معدلات الأخطاء | DevOps | [ ] |
-| 5 | Verify critical user flows (login, registration, core features) / التحقق من المسارات الحرجة | QA | [ ] |
-| 6 | Check application logs for errors/warnings / مراجعة سجلات التطبيق | DevOps | [ ] |
-| 7 | Verify external integrations (email, payment, APIs) / التحقق من التكاملات | QA | [ ] |
-| 8 | Confirm monitoring and alerting is active / تأكيد تفعيل المراقبة | DevOps | [ ] |
-| 9 | Verify SSL/TLS certificates valid / التحقق من الشهادات | DevOps | [ ] |
-| 10 | Performance baseline check (response times within SLA) / فحص الأداء | Operations | [ ] |
-| 11 | Send deployment success notification to stakeholders / إرسال إشعار النجاح | Operations | [ ] |
-| 12 | Update deployment log/changelog / تحديث سجل النشر | Operations | [ ] |
-
----
-
-## 7. Escalation Procedures If Deploy Fails / إجراءات التصعيد عند فشل النشر
-
-### Severity Levels / مستويات الخطورة
-
-| Level | Criteria / المعايير | Response Time | Escalation Path |
-|-------|-------------------|---------------|-----------------|
-| **P1 - Critical** | Production down, all users affected / الإنتاج متوقف | Immediate / فوري | On-call -> Team Lead -> CTO |
-| **P2 - High** | Major feature broken, >50% users affected / ميزة رئيسية معطلة | 15 minutes | On-call -> Team Lead |
-| **P3 - Medium** | Minor feature broken, workaround exists / ميزة فرعية معطلة | 1 hour | On-call -> Team Lead |
-| **P4 - Low** | Cosmetic issue, no functional impact / مشكلة شكلية | Next business day | Ticket created |
-
-### Escalation Steps / خطوات التصعيد
-
-1. **Minute 0-5:** Detect failure. On-call engineer assesses severity.
-   - الدقيقة 0-5: اكتشاف الفشل. مهندس الطوارئ يقيّم الخطورة.
-
-2. **Minute 5-10:** If P1/P2, initiate rollback immediately. Do NOT attempt to fix forward.
-   - الدقيقة 5-10: إذا P1/P2، ابدأ التراجع فورا. لا تحاول الإصلاح للأمام.
-
-3. **Minute 10-15:** Notify stakeholders via incident channel. Open incident ticket.
-   - الدقيقة 10-15: إبلاغ أصحاب المصلحة عبر قناة الحوادث.
-
-4. **Minute 15-30:** Rollback must be complete. Verify rollback success.
-   - الدقيقة 15-30: يجب اكتمال التراجع. التحقق من نجاح التراجع.
-
-5. **Post-Rollback:** Conduct blameless post-mortem within 24 hours.
-   - بعد التراجع: إجراء تحليل سبب جذري بدون لوم خلال 24 ساعة.
-
-6. **Resolution:** Fix must go through the FULL sign-off process again before re-deployment.
-   - الحل: أي إصلاح يجب أن يمر بعملية الاعتماد الكاملة مرة أخرى.
-
-### Emergency Contacts / جهات الاتصال الطارئة
-
-| Role / الدور | Name / الاسم | Contact / التواصل |
-|-------------|-------------|------------------|
-| On-call Engineer / مهندس الطوارئ | _____________ | _____________ |
-| DevOps Lead / قائد DevOps | _____________ | _____________ |
-| QA Lead / قائد ضمان الجودة | _____________ | _____________ |
-| Operations Lead / قائد العمليات | _____________ | _____________ |
-| CTO / المدير التقني | _____________ | _____________ |
-
----
-
-## 8. Lessons from Railway Incident / الدروس المستفادة من حادثة Railway
-
-This protocol was created as a direct response to the Railway production incident where:
-- Deployment happened without proper review
-- No rollback plan was in place
-- No formal sign-off process existed
-- Recovery took longer than necessary
-
-**We will NOT repeat these mistakes.** This protocol is mandatory for ALL production deployments.
-
-**لن نكرر هذه الأخطاء.** هذا البروتوكول إلزامي لجميع عمليات النشر على الإنتاج.
-
----
-
-*Document Version: 1.0*
-*Created: 2026-04-06*
-*Review Cycle: Quarterly / كل ربع سنة*
+لا إذن ورقياً ولا خانات أسماء قبل النشر. الشرط هو ما تفرضه الفحوص والسكربتات أعلاه آلياً، وما يحدده `docs/governance/flow.md` من اعتماد المالك قبل الدفع.
