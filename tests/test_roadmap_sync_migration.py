@@ -12026,3 +12026,105 @@ def test_0116_spec_codes_text_and_dependency_on_0115() -> None:
     assert _sync116.Migration.dependencies == [
         ("roadmap", "0115_sync_rep09_rep08_batch4_2026_12_05")
     ]
+
+
+# ── 0117: إغلاق OWN-08 بقرار المالك (2026-12-05) ──
+
+_sync117 = importlib.import_module("roadmap.migrations.0117_close_own08_2026_12_05")
+
+
+def _line117() -> str:
+    return f"{_sync117.STAMP} {_sync117.TEXT}"
+
+
+def test_0117_closes_own08_todo_once_with_end_date_and_note() -> None:
+    from datetime import date
+
+    _item112("OWN-08", status="todo", progress=0, end_date=None, pr="")
+    assert _sync117.close(RoadmapItem) == ["OWN-08"]
+    item = RoadmapItem.objects.get(code="OWN-08")
+    assert (item.status, item.progress, item.end_date) == ("done", 100, date(2026, 12, 5))
+    assert item.note == f"قديمة\n{_line117()}"
+    assert item.note.count(_line117()) == 1
+
+
+def test_0117_runs_once_and_noop_on_second_run() -> None:
+    _item112("OWN-08", status="todo", progress=0, end_date=None, pr="")
+    _sync117.forwards(_Apps106, None)
+    _sync117.forwards(_Apps106, None)
+    assert _sync117.close(RoadmapItem) == []
+    item = RoadmapItem.objects.get(code="OWN-08")
+    assert item.note.count(_line117()) == 1
+
+
+def test_0117_keeps_an_end_date_already_set() -> None:
+    from datetime import date
+
+    _item112("OWN-08", status="todo", progress=0, end_date=date(2026, 12, 1), pr="")
+    assert _sync117.close(RoadmapItem) == ["OWN-08"]
+    item = RoadmapItem.objects.get(code="OWN-08")
+    assert (item.status, item.progress, item.end_date) == ("done", 100, date(2026, 12, 1))
+
+
+@pytest.mark.parametrize(
+    ("status", "progress"),
+    [("doing", 50), ("done", 100), ("deferred", 0)],
+)
+def test_0117_leaves_an_item_not_in_todo_untouched(status: str, progress: int) -> None:
+    from datetime import date
+
+    _item112("OWN-08", status=status, progress=progress, end_date=None, pr="#1580")
+    assert _sync117.close(RoadmapItem) == []
+    item = RoadmapItem.objects.get(code="OWN-08")
+    assert (item.status, item.progress, item.end_date, item.note) == (
+        status,
+        progress,
+        None,
+        "قديمة",
+    )
+    assert item.start_date == date(2026, 11, 20)
+
+
+def test_0117_leaves_pr_start_gate_criterion_and_title_as_they_are() -> None:
+    from datetime import date
+
+    _item112("OWN-08", status="todo", progress=0, end_date=None, pr="#1580")
+    _sync117.forwards(_Apps106, None)
+    item = RoadmapItem.objects.get(code="OWN-08")
+    assert item.pr == "#1580"
+    assert item.start_date == date(2026, 11, 20)
+    assert item.gate == "owner"
+    assert (item.title, item.criterion) == ("بندٌ اختباريّ", "معيارٌ اختباريّ")
+
+
+def test_0117_does_not_touch_other_items() -> None:
+    _item112("OWN-07", status="todo", progress=0, end_date=None, pr="")
+    _item112("OWN-09", status="doing", progress=25, end_date=None, pr="")
+    _sync117.forwards(_Apps106, None)
+    assert (RoadmapItem.objects.get(code="OWN-07").status) == "todo"
+    own09 = RoadmapItem.objects.get(code="OWN-09")
+    assert (own09.status, own09.progress, own09.end_date, own09.note) == (
+        "doing",
+        25,
+        None,
+        "قديمة",
+    )
+
+
+def test_0117_missing_item_and_empty_db_are_noops() -> None:
+    _sync117.forwards(_Apps106, None)
+    assert RoadmapItem.objects.count() == 0
+    assert _sync117.close(RoadmapItem) == []
+    _item112("REP-08", pr="#1580")
+    assert _sync117.close(RoadmapItem) == []
+    assert RoadmapItem.objects.get(code="REP-08").note == "قديمة"
+
+
+def test_0117_spec_code_text_and_dependency_on_0116() -> None:
+    assert _sync117.CODE == "OWN-08"
+    assert _sync117.TEXT.startswith(
+        "قرار المالك بصفته مسؤول حماية البيانات (2026-12-05): إخطار ولي الأمر بغياب الطالب إلزامي"
+    )
+    assert "المادة 3.4.1.5 (ص30)" in _sync117.TEXT
+    assert _sync117.TEXT.endswith("يُغلق بالنصّ والتأكيد المسجَّل (شرط D-04).")
+    assert _sync117.Migration.dependencies == [("roadmap", "0116_sync_rep08_batch5_2026_12_05")]
