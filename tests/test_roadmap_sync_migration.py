@@ -11584,3 +11584,96 @@ def test_0112_spec_codes_pr_tokens_and_dependency_on_0111() -> None:
     assert _sync112.Migration.dependencies == [
         ("roadmap", "0111_sync_wings_deputies_notes_2026_12_03")
     ]
+
+
+# ── 0113: ملاحظةُ REP-08 بعد الدفعة الثانية من حذف الفروع المحلية (2026-12-05) ──
+
+_sync113 = importlib.import_module("roadmap.migrations.0113_sync_rep08_branches_2026_12_05")
+
+
+def _line113() -> str:
+    return next(f"{_sync113.STAMP} {text}" for c, text in _sync113.ITEMS if c == "REP-08")
+
+
+def test_0113_appends_note_once_and_leaves_pr_as_it_is() -> None:
+    _item112("REP-08", pr="")
+    assert _sync113.sync(RoadmapItem) == ["REP-08"]
+    item = RoadmapItem.objects.get(code="REP-08")
+    assert item.note == f"قديمة\n{_line113()}"
+    assert item.pr == ""
+
+
+def test_0113_runs_once_and_noop_on_second_run() -> None:
+    _item112("REP-08", pr="")
+    _sync113.forwards(_Apps106, None)
+    _sync113.forwards(_Apps106, None)
+    assert _sync113.sync(RoadmapItem) == []
+    item = RoadmapItem.objects.get(code="REP-08")
+    assert item.note.count(_line113()) == 1
+
+
+def test_0113_done_item_is_left_untouched() -> None:
+    _item112("REP-08", status="done", progress=100, pr="")
+    assert _sync113.sync(RoadmapItem) == []
+    item = RoadmapItem.objects.get(code="REP-08")
+    assert (item.status, item.progress, item.note, item.pr) == (
+        "done",
+        100,
+        "قديمة",
+        "",
+    )
+
+
+def test_0113_item_not_done_is_modified_even_at_zero_progress() -> None:
+    _item112("REP-08", status="todo", progress=0, pr="")
+    assert _sync113.sync(RoadmapItem) == ["REP-08"]
+    item = RoadmapItem.objects.get(code="REP-08")
+    assert (item.status, item.progress) == ("todo", 0)
+    assert item.note == f"قديمة\n{_line113()}"
+
+
+def test_0113_leaves_status_progress_dates_gate_title_and_criterion_as_they_are() -> None:
+    from datetime import date
+
+    _item112("REP-08", status="doing", progress=90, pr="#1580")
+    _sync113.forwards(_Apps106, None)
+    item = RoadmapItem.objects.get(code="REP-08")
+    assert (item.status, item.progress) == ("doing", 90)
+    assert (item.start_date, item.end_date, item.gate) == (
+        date(2026, 11, 20),
+        date(2026, 12, 2),
+        "owner",
+    )
+    assert (item.title, item.criterion) == ("بندٌ اختباريّ", "معيارٌ اختباريّ")
+    assert item.pr == "#1580"
+
+
+def test_0113_other_items_are_not_touched() -> None:
+    _item112("REP-08", pr="")
+    _item112("REP-22", pr="#1580")
+    _sync113.forwards(_Apps106, None)
+    other = RoadmapItem.objects.get(code="REP-22")
+    assert (other.status, other.progress, other.note, other.pr) == (
+        "doing",
+        25,
+        "قديمة",
+        "#1580",
+    )
+
+
+def test_0113_missing_item_and_empty_db_are_noops() -> None:
+    _sync113.forwards(_Apps106, None)
+    assert RoadmapItem.objects.count() == 0
+    assert _sync113.sync(RoadmapItem) == []
+    _item112("REP-22", pr="#1580")
+    assert _sync113.sync(RoadmapItem) == []
+    assert RoadmapItem.objects.get(code="REP-22").note == "قديمة"
+
+
+def test_0113_spec_code_text_and_dependency_on_0112() -> None:
+    assert [code for code, _text in _sync113.ITEMS] == ["REP-08"]
+    text = _sync113.ITEMS[0][1]
+    assert text.startswith("حُذفت دفعة ثانية من 88 فرعًا محليًّا")
+    assert "git for-each-ref refs/heads = 257 فرعًا محليًّا" in text
+    assert "لا تغيّر في الحالة أو التقدّم." in text
+    assert _sync113.Migration.dependencies == [("roadmap", "0112_sync_rep_items_2026_12_04")]
