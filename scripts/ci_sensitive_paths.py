@@ -7,6 +7,8 @@
 
 الأوامر:
   scan --base origin/main [--post PR --repo OWNER/NAME]   يطبع الفئات الملموسة ويُنشر الوسمَ عند --post.
+  gate --base <ref> [--pr N | --head-ref REF] --repo OWNER/NAME
+      يحجب طلباً يعدّل مسارات البوّابة بلا وسم «تعديل-بوابة» (REP-22). يفشل مغلقاً عند تعذّر رقم الطلب أو قراءة وسومه.
 """
 
 from __future__ import annotations
@@ -25,6 +27,10 @@ _TOUCH, _CONTENT = (
     "mandatory_review_when_diff_touches",
     "mandatory_review_when_diff_content_matches",
 )
+# مسارُ البوّابة الذي يلزمه وسمُ المالك «تعديل-بوابة» (REP-22). مفتاحٌ في القائمة نفسها لا قائمةٌ ثانية.
+_OWNER = "owner_label_required_when_diff_touches"
+# نسخةٌ منسوخةٌ حرفياً من scripts/deploy_window.py؛ اختبارُ tests/test_ci_gate_label.py يثبت تطابقَها نصّاً.
+_QUEUE_PR_RE = re.compile(r"/pr-(\d+)-")
 
 
 class SensitiveConfigError(Exception):
@@ -89,7 +95,34 @@ def load_rules(text: str | None) -> dict:
     for cat, spec in content.items():
         if cat != "note":
             _content_patterns(cat, spec)
+    if _OWNER in data:
+        _validate_owner(data[_OWNER])
     return data
+
+
+def _validate_owner(spec: object) -> None:
+    """الوسمُ نصٌّ غيرُ فارغ، والمساراتُ قائمةُ نصوصٍ غيرُ فارغة؛ وإلا يُفشل بصوتٍ عالٍ."""
+    if not isinstance(spec, dict):
+        raise SensitiveConfigError(f"{_OWNER} ليس قاموساً")
+    label = spec.get("label")
+    if not isinstance(label, str) or not label.strip():
+        raise SensitiveConfigError(f"{_OWNER}.label: نصٌّ غيرُ فارغ مطلوب")
+    paths = spec.get("paths")
+    if (
+        not isinstance(paths, list)
+        or not paths
+        or not all(isinstance(p, str) and p.strip() for p in paths)
+    ):
+        raise SensitiveConfigError(f"{_OWNER}.paths: قائمةُ نصوصٍ غيرُ فارغةٍ مطلوبة")
+
+
+def owner_rules(rules: dict) -> tuple[str, list[str]]:
+    """الوسمُ ومساراتُه. غيابُ المفتاح خطأٌ هنا: الحارسُ يُغلَق ولا يمرّ صامتاً."""
+    spec = rules.get(_OWNER)
+    if spec is None:
+        raise SensitiveConfigError(f"{_OWNER} غائبٌ في {LIST_PATH} بفرع الأساس")
+    _validate_owner(spec)
+    return spec["label"], spec["paths"]
 
 
 def match_paths(paths: list[str], rules: dict) -> dict[str, list[str]]:
@@ -142,6 +175,70 @@ def match_content(diff: str, rules: dict) -> dict[str, list[str]]:
         if found:
             hits[cat] = found
     return hits
+
+
+def owner_hits(paths: list[str], owner_paths: list[str]) -> list[str]:
+    regs = [glob_to_regex(p) for p in owner_paths]
+    return sorted(p for p in paths if any(r.match(p) for r in regs))
+
+
+def queued_pr_number(head_ref: str) -> int | None:
+    """رقمُ الطلب من فرع طابور الدمج، بالتعبير نفسه في scripts/deploy_window.py."""
+    match = _QUEUE_PR_RE.search(head_ref)
+    return int(match.group(1)) if match else None
+
+
+def decide_gate(touched: list[str], label: str, labels: list[str]) -> tuple[bool, str]:
+    """(مسموح؟، الرسالة). الوسمُ المعتمد وحدَه: «مراجعة-أمنية-إلزامية» يضعه السيرُ آلياً فلا يعتمد."""
+    shown = ", ".join(f"`{p}`" for p in touched[:8]) + (
+        f" … (+{len(touched) - 8})" if len(touched) > 8 else ""
+    )
+    if label in labels:
+        return True, f"يعدّل بوّابةَ المراجعة ({shown}) والطلبُ موسومٌ «{label}» — يمرّ."
+    return False, (
+        f"يعدّل بوّابةَ المراجعة ({shown}) ولا يحمل وسم «{label}». "
+        f"الوسمُ يضعه المالك اعتماداً للطلب؛ وسمُ «{LABEL}» وحدَه لا يكفي."
+    )
+
+
+def pr_labels(repo: str, number: int) -> list[str]:
+    # وسائطُ ثابتةٌ بلا shell؛ قراءةٌ فقط بصلاحية pull-requests: read.
+    out = _run(["gh", "api", f"repos/{repo}/pulls/{number}", "--jq", "[.labels[].name]"])
+    if out.returncode != 0:
+        raise RuntimeError(f"تعذّرت قراءةُ وسوم الطلب {number}: {out.stderr.strip()}")
+    return json.loads(out.stdout)
+
+
+def run_gate(base: str, pr: int | None, head_ref: str | None, repo: str) -> int:
+    """يُغلَق عند كلّ شكٍّ: لا رقمَ طلبٍ قابلٍ للاستخراج أو وسومَ غيرَ مقروءة = فشل."""
+    try:
+        label, owner_paths = owner_rules(load_rules(read_base_list(base)))
+        paths, _ = changed(base)
+    except SensitiveConfigError as exc:
+        print(f"::error::{exc}", file=sys.stderr)
+        return 2
+    touched = owner_hits(paths, owner_paths)
+    if not touched:
+        print("لا يمسّ مسارَ بوّابةِ المراجعة.")
+        return 0
+    number = pr if pr is not None else queued_pr_number(head_ref or "")
+    if number is None:
+        print(
+            f"::error::تعذّر استخراجُ رقم الطلب من head_ref «{head_ref}» وهو يعدّل البوّابة",
+            file=sys.stderr,
+        )
+        return 1
+    try:
+        labels = pr_labels(repo, number)
+    except RuntimeError as exc:
+        print(f"::error::{exc}", file=sys.stderr)
+        return 3
+    allowed, message = decide_gate(touched, label, labels)
+    if allowed:
+        print(message)
+        return 0
+    print(f"::error::{message}", file=sys.stderr)
+    return 1
 
 
 def scan(paths: list[str], diff: str, rules: dict) -> dict[str, dict[str, list[str]]]:
@@ -246,7 +343,15 @@ def main() -> int:
     sc.add_argument("--base", required=True)
     sc.add_argument("--post", metavar="PR_NUMBER")
     sc.add_argument("--repo")
+    gt = sub.add_parser("gate")
+    gt.add_argument("--base", required=True)
+    src = gt.add_mutually_exclusive_group(required=True)
+    src.add_argument("--pr", type=int)
+    src.add_argument("--head-ref")
+    gt.add_argument("--repo", required=True)
     args = ap.parse_args()
+    if args.cmd == "gate":
+        return run_gate(args.base, args.pr, args.head_ref, args.repo)
     try:
         rules = load_rules(read_base_list(args.base))
         paths, diff = changed(args.base)
