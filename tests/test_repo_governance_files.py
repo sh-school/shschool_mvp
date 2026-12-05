@@ -16,12 +16,14 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 SECURITY = ROOT / "SECURITY.md"
 CONTRIBUTING = ROOT / "CONTRIBUTING.md"
+CODE_OF_CONDUCT = ROOT / "CODE_OF_CONDUCT.md"
 TEMPLATES = ROOT / ".github" / "ISSUE_TEMPLATE"
 BUG_REPORT = TEMPLATES / "bug_report.yml"
 FEATURE_REQUEST = TEMPLATES / "feature_request.yml"
 CONFIG = TEMPLATES / "config.yml"
 
 ADVISORY_URL = "https://github.com/sh-school/shschool_mvp/security/advisories/new"
+COVENANT_URL = "https://www.contributor-covenant.org/version/2/1/code_of_conduct/"
 EMAIL_RE = re.compile(r"\S+@\S+\.\S+")
 PRIVACY_PHRASES = ("بيانات حقيقية", "أسماء طلبة", "أرقام شخصية")
 
@@ -119,3 +121,34 @@ def test_security_md_links_the_private_advisory_page() -> None:
     text = _text(SECURITY)
     assert ADVISORY_URL in text
     assert "Report a vulnerability" in text
+
+
+def test_code_of_conduct_file_exists_at_root() -> None:
+    """مدوّنة السلوك CODE_OF_CONDUCT.md موجودةٌ في جذر المستودع (REP-22)."""
+    assert CODE_OF_CONDUCT.is_file(), "CODE_OF_CONDUCT.md مفقودٌ من جذر المستودع"
+
+
+def test_code_of_conduct_links_the_private_advisory_page() -> None:
+    """مدوّنة السلوك تُبلَّغ عبر رابط الإبلاغ الخاصّ نفسه في SECURITY.md."""
+    assert ADVISORY_URL in _text(CODE_OF_CONDUCT)
+
+
+def test_code_of_conduct_has_no_email_address_on_any_line() -> None:
+    """لا عنوان بريدٍ إلكترونيٍّ في أيّ سطرٍ من مدوّنة السلوك (المستودع عامّ)."""
+    for number, line in enumerate(_text(CODE_OF_CONDUCT).splitlines(), start=1):
+        assert EMAIL_RE.search(line) is None, f"CODE_OF_CONDUCT.md:{number} يحوي بريداً"
+
+
+def test_code_of_conduct_warns_against_real_data() -> None:
+    """مدوّنة السلوك تمنع نشر «بيانات حقيقية» لطلبة أو موظفين أو أولياء أمور."""
+    assert "بيانات حقيقية" in _text(CODE_OF_CONDUCT)
+
+
+def test_code_of_conduct_credits_contributor_covenant_2_1() -> None:
+    """مدوّنة السلوك تُسنِد اقتباسها إلى Contributor Covenant الإصدار 2.1."""
+    assert COVENANT_URL in _text(CODE_OF_CONDUCT)
+
+
+def test_contributing_links_to_code_of_conduct() -> None:
+    """CONTRIBUTING.md يُحيل إلى مدوّنة السلوك برابطٍ نسبيّ."""
+    assert "](CODE_OF_CONDUCT.md)" in _text(CONTRIBUTING)
