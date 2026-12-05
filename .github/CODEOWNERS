@@ -7,3 +7,5 @@
 /.github/**            @mesuef1974
 /scripts/ci_*.py       @mesuef1974
 /tests/test_ci_*.py    @mesuef1974
+# نافذة النشر حكمٌ على الدمج والنشر (REP-22)، فتعديلها يطلب مراجعة مالك المستودع كبقية سكربتات الحكم.
+/scripts/deploy_window.py @mesuef1974
