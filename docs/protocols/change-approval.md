@@ -176,7 +176,6 @@ Once approval is received, execute the change following the [Deployment Sign-Off
 
 - [ ] Written approval received and filed / الموافقة الكتابية مستلمة ومحفوظة
 - [ ] Deployment sign-off checklist completed / قائمة اعتماد النشر مكتملة
-- [ ] All 3 departments signed off (for production deploys) / الأقسام الثلاثة اعتمدت
 - [ ] Rollback plan ready and tested / خطة التراجع جاهزة ومختبرة
 - [ ] Monitoring in place / المراقبة مُفعلة
 - [ ] On-call engineer assigned / مهندس الطوارئ مُعين
