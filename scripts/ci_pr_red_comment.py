@@ -19,11 +19,18 @@ import json
 import re
 import subprocess
 import sys
+from collections.abc import Iterator
 
 MARKER = "<!-- pr-red -->"
 REAL_FAIL = {"failure", "timed_out", "startup_failure", "action_required"}
 CARD_RE = re.compile(r"W-\d{8}-\d{3}")
 ERR_LINE = re.compile(r"(error|failed|assert|traceback|exception|✘|خطأ)", re.I)
+ERROR_TAG = "##[error]"
+EXIT_RE = re.compile(r"Process completed with exit code \d+")
+# رموز الألوان تصل حرفَ ESC حقيقيًّا أو نصّه الحرفيّ `^[`
+ANSI_RE = re.compile(r"(?:\x1b|\^\[)\[[0-9;]*[A-Za-z]")
+TS_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\S+\s*")
+BOM = "﻿"
 BOT_LOGIN = "github-actions[bot]"
 BOT_APP = "github-actions"
 SECRETS = (
@@ -85,12 +92,43 @@ def sanitize(text: str) -> str:
     return s.strip()[:MAX_ERR]
 
 
-def first_error(log_text: str) -> str:
+def _clean(cell: str) -> str:
+    """ينزع علامة BOM ورموز الألوان (بصيغتيها) ثم الطابع الزمنيّ من خليّة السجلّ."""
+    s = ANSI_RE.sub("", cell.replace(BOM, "")).strip()
+    return TS_RE.sub("", s).strip()
+
+
+def _kept_lines(log_text: str) -> Iterator[str]:
+    """أسطر السجلّ نظيفةً بلا كتلة `##[group]Run ` (نصّ الخطوة وshell وenv) حتى `##[endgroup]`."""
+    in_run = False
+    step: tuple[str, str] | None = None
     for ln in (log_text or "").splitlines():
-        s = ln.split("\t")[-1].strip()
-        s = re.sub(r"^\d{4}-\d{2}-\d{2}T\S+\s*", "", s)
-        if ERR_LINE.search(s) and len(s) > 8:
+        cols = ln.split("\t")
+        if len(cols) >= 3 and (cols[0], cols[1]) != step:
+            # تغيّرت الخطوة: كتلةٌ لم تُغلق لا تمتدّ إلى خطوةٍ أخرى
+            step, in_run = (cols[0], cols[1]), False
+        s = _clean(cols[-1])
+        if s.startswith("##[group]Run "):
+            in_run = True
+        elif s.startswith("##[endgroup]") and in_run:
+            in_run = False
+        elif not in_run:
+            yield s
+
+
+def first_error(log_text: str) -> str:
+    """أوّل سطر خطأ خارج كتل Run، بالترتيب: ##[error] (ما عدا exit code)، ثم ERR_LINE، ثم سطر exit code."""
+    lines = list(_kept_lines(log_text))
+    for s in lines:
+        body = s.removeprefix(ERROR_TAG).strip()
+        if s.startswith(ERROR_TAG) and body and not EXIT_RE.search(body):
+            return sanitize(body)
+    for s in lines:
+        if ERR_LINE.search(s) and len(s) > 8 and not EXIT_RE.search(s):
             return sanitize(s)
+    for s in lines:
+        if EXIT_RE.search(s):
+            return sanitize(s.removeprefix(ERROR_TAG))
     return ""
 
 
