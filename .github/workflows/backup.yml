@@ -1,18 +1,17 @@
-name: نسخ احتياطي يومي مشفّر (pg_dump → artifact + R2)
+name: نسخ احتياطي يومي مشفّر (pg_dump → Cloudflare R2)
 
 # نسخة احتياطية منطقية مستقلّة عن Railway (off-site): pg_dump من قاعدة الإنتاج عبر
-# الوكيل العام، ضغط، تشفير AES-256 (gpg)، ثم رفع كـ GitHub artifact + Cloudflare R2.
+# الوكيل العام بدور قراءة فقط، ضغط، تشفير AES-256 (gpg)، ثم رفع إلى Cloudflare R2 وحدها.
 # الملف مشفّر دائماً — لا يُقرأ بلا BACKUP_PASSPHRASE (يُحفظ خارج المستودع).
+# المستودعُ عامّ، فلا يُرفع الملفُّ كـ artifact في أيّ حال.
 #
-# الأسرار المطلوبة (Settings → Secrets and variables → Actions):
-#   البيئة backup         تحمل الأسرار أعلاه بأسمائها (تغلب أسرار المستودع حين تُنقل)، وتُقصر على فرع main
-#   DATABASE_BACKUP_URL   اختياري — رابط دور قراءة فقط (backup_ro)؛ إن وُجد يُقدَّم على DATABASE_PUBLIC_URL
-#   DATABASE_PUBLIC_URL   إلزامي — رابط قاعدة الإنتاج العام (DATABASE_PUBLIC_URL من خدمة Postgres)
+# الأسرار المطلوبة (تُقرأ من البيئة backup لا من أسرار المستودع):
+#   DATABASE_BACKUP_URL   إلزامي — رابط دور القراءة فقط (backup_ro)؛ غيابه فشلٌ صريح قبل pg_dump
 #   BACKUP_PASSPHRASE     إلزامي — عبارة تشفير قوية (احفظها بأمان! بدونها لا استرجاع)
-#   R2_ACCESS_KEY_ID      اختياري — مفتاح R2 (يُفعّل الرفع إلى R2 عند وجوده)
-#   R2_SECRET_ACCESS_KEY  اختياري
-#   R2_ENDPOINT           اختياري — مثل https://<account_id>.r2.cloudflarestorage.com
-#   R2_BUCKET             اختياري — اسم الحاوية
+#   R2_ACCESS_KEY_ID      إلزامي — مفتاح R2 (يتحقق منه خطوة التحضير)
+#   R2_SECRET_ACCESS_KEY  إلزامي
+#   R2_ENDPOINT           إلزامي — مثل https://<account_id>.r2.cloudflarestorage.com
+#   R2_BUCKET             إلزامي — اسم الحاوية (يتحقق منه خطوة التحضير)
 #
 # الاسترجاع:
 #   gpg --batch --pinentry-mode loopback --passphrase-fd 3 --decrypt schoolos-XXXX.sql.gz.gpg 3<<<"<PASSPHRASE>" \
@@ -68,33 +67,31 @@ jobs:
           done
           echo "/usr/lib/postgresql/18/bin" >> "$GITHUB_PATH"
 
-      - name: تحضير + كشف توفّر R2
+      # الوجهةُ المحميّة R2 إلزاميّة: غيابُها فشلٌ صريح قبل أيّ pg_dump
+      - name: تحضير + فحص وجود R2
         id: prep
+        env:
+          R2_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_BUCKET_NAME: ${{ secrets.R2_BUCKET }}
         run: |
           set -euo pipefail
-          echo "stamp=$(date -u +%Y%m%d-%H%M%S)" >> "$GITHUB_OUTPUT"
-          if [ -n "${{ secrets.R2_ACCESS_KEY_ID }}" ] && [ -n "${{ secrets.R2_BUCKET }}" ]; then
-            echo "r2=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "r2=false" >> "$GITHUB_OUTPUT"
+          if [ -z "${R2_KEY_ID:-}" ] || [ -z "${R2_BUCKET_NAME:-}" ]; then
+            echo "::error::R2_ACCESS_KEY_ID وR2_BUCKET إلزاميّان في البيئة backup — لا نسخَ بلا وجهةٍ محميّة"
+            exit 1
           fi
-
-      # دورُ القراءة فقط اختياريّ: يُعلَن في الملخّص دون أن تُكشف قيمتُه
-      - name: كشف دور القراءة فقط
-        id: ro
-        env:
-          RO_URL: ${{ secrets.DATABASE_BACKUP_URL }}
-        run: |
-          if [ -n "${RO_URL:-}" ]; then echo "ro=true" >> "$GITHUB_OUTPUT"; else echo "ro=false" >> "$GITHUB_OUTPUT"; fi
+          echo "stamp=$(date -u +%Y%m%d-%H%M%S)" >> "$GITHUB_OUTPUT"
 
       - name: pg_dump + ضغط + تشفير AES-256
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_BACKUP_URL || secrets.DATABASE_PUBLIC_URL }}
+          DATABASE_URL: ${{ secrets.DATABASE_BACKUP_URL }}
           PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
           set -euo pipefail
-          if [ -z "${DATABASE_URL:-}" ] || [ -z "${PASSPHRASE:-}" ]; then
-            echo "::error::رابط القاعدة (DATABASE_BACKUP_URL أو DATABASE_PUBLIC_URL) وBACKUP_PASSPHRASE إلزاميان"; exit 1
+          if [ -z "${DATABASE_URL:-}" ]; then
+            echo "::error::DATABASE_BACKUP_URL إلزاميّ في البيئة backup — رابط دور القراءة فقط"; exit 1
+          fi
+          if [ -z "${PASSPHRASE:-}" ]; then
+            echo "::error::BACKUP_PASSPHRASE إلزاميّة في البيئة backup"; exit 1
           fi
           # المستودعُ عامّ: الملفُّ قد يقع في يد أيّ أحد، فالتشفيرُ هو الحصنُ الوحيد.
           # عبارةٌ قصيرةٌ تُسقط النسخَ كلَّها — نرفض ما دون 32 حرفاً بلا استثناء.
@@ -118,21 +115,8 @@ jobs:
               --decrypt "$FILE" 3<<<"$PASSPHRASE" | gunzip -t
           echo "النسخةُ قابلةٌ لفكّ التشفير."
 
-      # المستودعُ عامّ، وartifacts العامّةُ يُنزّلها أيُّ حسابٍ على GitHub. فإن كان R2
-      # مضبوطاً فلا نُبقي للبيانات أثراً هنا؛ وإلّا يبقى الرفعُ احتياطاً انتقاليّاً.
-      - name: رفع كـ GitHub artifact (احتفاظ 90 يوماً — فقط حين لا يتوفّر R2)
-        id: artifact
-        if: steps.prep.outputs.r2 != 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: db-backup-${{ steps.prep.outputs.stamp }}
-          path: schoolos-${{ steps.prep.outputs.stamp }}.sql.gz.gpg
-          retention-days: 90
-          if-no-files-found: error
-
       - name: رفع إلى Cloudflare R2
         id: r2
-        if: steps.prep.outputs.r2 == 'true'
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -146,11 +130,7 @@ jobs:
 
       - name: ملخّص
         if: always()
-        env:
-          RO: ${{ steps.ro.outputs.ro }}
         run: |
           echo "## نسخة احتياطية — ${{ steps.prep.outputs.stamp }}" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$RO" = "true" ]; then LABEL="نعم"; else LABEL="لا"; fi
-          echo "- دور قراءة فقط: $LABEL" >> "$GITHUB_STEP_SUMMARY"
-          echo "- GitHub artifact: ${{ steps.artifact.outcome }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- دور قراءة فقط: نعم" >> "$GITHUB_STEP_SUMMARY"
           echo "- Cloudflare R2: ${{ steps.r2.outcome }}" >> "$GITHUB_STEP_SUMMARY"
