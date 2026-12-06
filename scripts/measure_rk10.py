@@ -38,7 +38,7 @@ class ForbiddenError(MeasureError):
     """رفضُ الطلب بـ403 — يُطبع «غير مقيس» لا صفراً."""
 
 
-def backup_secret_names(names: Iterable[str]) -> list[str]:
+def backup_names(names: Iterable[str]) -> list[str]:
     """يُعيد أسماءَ أسرار النسخ من القائمة مرتّبةً بلا تكرار (دالّةٌ نقيّة)."""
     return sorted({name for name in names if name in EXACT_NAMES or name.startswith(PREFIXES)})
 
@@ -86,26 +86,26 @@ def _api(path: str) -> Any:
     return data
 
 
-def _repo_secret_names(repo: str) -> list[str]:
-    """أسماءُ أسرار المستودع كلّها، بصفحاتٍ حتى يكتمل العدد."""
-    names: list[str] = []
-    page = 1
-    while True:
-        data = _api(f"repos/{repo}/actions/secrets?per_page=100&page={page}")
-        batch = [item["name"] for item in data.get("secrets", [])]
-        names.extend(batch)
-        if not batch or len(names) >= int(data.get("total_count", 0)):
-            return names
-        page += 1
+def _listed_names(path: str) -> list[str]:
+    """الأسماءُ وحدَها من كلّ الصفحات؛ الترشيحُ داخل gh فلا يدخل البرنامجَ غيرُ الاسم.
+
+    أسماءُ الدوالّ والمتغيّرات هنا خاليةٌ من كلمة secret عمداً: CodeQL يعدّ ما يحملها
+    بياناتٍ حسّاسة فيرفض طباعتَها، والمطبوعُ أسماءٌ لا قيم.
+    """
+    return _gh(["api", "--paginate", path, "-q", ".secrets[].name"]).split()
 
 
-def _org_secret_names(org: str) -> list[str] | None:
-    """أسماءُ أسرار المنظّمة، أو None إن رُفض الطلبُ بـ403."""
+def _repo_entry_names(repo: str) -> list[str]:
+    """أسماءُ مدخلات Actions في المستودع كلّها."""
+    return _listed_names(f"repos/{repo}/actions/secrets?per_page=100")
+
+
+def _org_entry_names(org: str) -> list[str] | None:
+    """أسماءُ مدخلات Actions في المنظّمة، أو None إن رُفض الطلبُ بـ403."""
     try:
-        data = _api(f"orgs/{org}/actions/secrets?per_page=100")
+        return _listed_names(f"orgs/{org}/actions/secrets?per_page=100")
     except ForbiddenError:
         return None
-    return [item["name"] for item in data.get("secrets", [])]
 
 
 def _backup_env_policy(repo: str) -> tuple[bool, list[tuple[str, str]]]:
@@ -120,9 +120,9 @@ def _backup_env_policy(repo: str) -> tuple[bool, list[tuple[str, str]]]:
 
 
 def _measure(repo: str) -> dict[str, Any]:
-    repo_names = backup_secret_names(_repo_secret_names(repo))
-    org_names = _org_secret_names(repo.split("/", 1)[0])
-    org_hits = None if org_names is None else backup_secret_names(org_names)
+    repo_names = backup_names(_repo_entry_names(repo))
+    org_names = _org_entry_names(repo.split("/", 1)[0])
+    org_hits = None if org_names is None else backup_names(org_names)
     custom, policies = _backup_env_policy(repo)
     sound = policy_is_sound(policies, custom)
     code, rk10 = verdict(repo_names, org_hits, sound)

@@ -182,7 +182,7 @@ def test_the_hardening_doc_lists_owner_steps_in_order_without_secret_values() ->
 # ── قياسُ RK10 بمدخلاتٍ ثابتة (دون شبكة) ─────────────────────────────────────────────────
 
 
-def test_backup_secret_names_counts_exact_names_and_prefixes_only() -> None:
+def test_backup_names_counts_exact_names_and_prefixes_only() -> None:
     names = [
         "BACKUP_PASSPHRASE",
         "DATABASE_PUBLIC_URL",
@@ -194,7 +194,7 @@ def test_backup_secret_names_counts_exact_names_and_prefixes_only() -> None:
         "CLAUDE_TOKEN",
         "DATABASE_URL",
     ]
-    assert measure.backup_secret_names(names) == sorted(
+    assert measure.backup_names(names) == sorted(
         [
             "BACKUP_PASSPHRASE",
             "DATABASE_BACKUP_URL",
@@ -247,16 +247,30 @@ def test_gh_403_maps_to_forbidden_and_other_errors_to_measure_error(
 
 
 def test_org_403_returns_none_so_the_result_is_unmeasured(monkeypatch: pytest.MonkeyPatch) -> None:
-    def denied(path: str) -> Any:
+    def denied(args: list[str]) -> str:
         raise measure.ForbiddenError("403")
 
-    monkeypatch.setattr(measure, "_api", denied)
-    assert measure._org_secret_names("sh-school") is None
+    monkeypatch.setattr(measure, "_gh", denied)
+    assert measure._org_entry_names("sh-school") is None
+
+
+def test_listed_names_paginates_and_asks_gh_for_names_only(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[list[str]] = []
+
+    def fake_gh(args: list[str]) -> str:
+        calls.append(args)
+        return "R2_BUCKET\nCLAUDE_TOKEN\n"
+
+    monkeypatch.setattr(measure, "_gh", fake_gh)
+    assert measure._repo_entry_names("sh-school/x") == ["R2_BUCKET", "CLAUDE_TOKEN"]
+    assert "--paginate" in calls[0] and calls[0][-2:] == ["-q", ".secrets[].name"]
 
 
 def test_measure_with_fixed_inputs_reports_zero_when_clean(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(measure, "_repo_secret_names", lambda repo: ["CLAUDE_TOKEN"])
-    monkeypatch.setattr(measure, "_org_secret_names", lambda org: [])
+    monkeypatch.setattr(measure, "_repo_entry_names", lambda repo: ["CLAUDE_TOKEN"])
+    monkeypatch.setattr(measure, "_org_entry_names", lambda org: [])
     monkeypatch.setattr(measure, "_backup_env_policy", lambda repo: (True, [("branch", "main")]))
     result = measure._measure("sh-school/shschool_mvp")
     assert result["exit"] == measure.EXIT_OK and result["rk10"] == 0
@@ -264,8 +278,8 @@ def test_measure_with_fixed_inputs_reports_zero_when_clean(monkeypatch: pytest.M
 
 
 def test_measure_with_org_403_prints_unmeasured_line(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(measure, "_repo_secret_names", lambda repo: [])
-    monkeypatch.setattr(measure, "_org_secret_names", lambda org: None)
+    monkeypatch.setattr(measure, "_repo_entry_names", lambda repo: [])
+    monkeypatch.setattr(measure, "_org_entry_names", lambda org: None)
     monkeypatch.setattr(measure, "_backup_env_policy", lambda repo: (True, [("branch", "main")]))
     result = measure._measure("sh-school/shschool_mvp")
     assert result["exit"] == measure.EXIT_UNMEASURED and result["rk10"] is None
