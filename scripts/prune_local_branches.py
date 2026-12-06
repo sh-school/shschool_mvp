@@ -111,6 +111,8 @@ class Worktree:
     branch: str = ""
     primary: bool = False
     prunable: bool = False
+    dirty: bool = False  # تغييرٌ غيرُ مودَع أو تعذّر الفحص (يُملأ لغير الأساسية وغير prunable)
+    active: bool = False  # حيّة: مجلدُ الأداة داخلها، أو HEAD/index عُدِّل قبل أقل من المهلة
 
 
 def list_branches() -> list[Branch]:
@@ -137,6 +139,53 @@ def list_worktrees() -> list[Worktree]:
         if current is not None:
             trees.append(current)
     return trees
+
+
+def is_dirty(path: str) -> bool:
+    """فيها تغييرٌ غيرُ مودَع (معدَّلٌ أو جديدٌ غيرُ متتبَّع)، أو تعذّر الفحص — تحفّظاً. GIT_OPTIONAL_LOCKS=0 فلا يلمس index."""
+    env = {**os.environ, "GIT_OPTIONAL_LOCKS": "0"}
+    try:
+        proc = subprocess.run(  # noqa: S603 — أمرٌ ثابتٌ، والمسارُ مجلدُ شجرةٍ من git نفسه
+            ["git", "-C", path, "status", "--porcelain"],  # noqa: S607 — git من PATH كما في _git_raw
+            capture_output=True,
+            env=env,
+            timeout=120,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return True
+    return proc.returncode != 0 or bool(proc.stdout.strip())
+
+
+def is_active(path: str, now: float, grace_hours: float) -> bool:
+    """حيّةٌ: مجلدُ عمل هذه العملية داخلها، أو عُدِّل HEAD أو index في مجلد git الخاصّ بها قبل أقل من المهلة.
+    تعذّر معرفةُ مجلدها ← حيّةٌ تحفّظاً. لا فحصَ لعمليّات: على ويندوز `os.kill(pid, 0)` ينهي العملية."""
+    try:
+        if pathlib.Path.cwd().resolve().is_relative_to(pathlib.Path(path).resolve()):
+            return True
+        proc = subprocess.run(  # noqa: S603 — أمرٌ ثابتٌ، والمسارُ مجلدُ شجرةٍ من git نفسه
+            ["git", "-C", path, "rev-parse", "--absolute-git-dir"],  # noqa: S607 — git من PATH كما في _git_raw
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return True
+    if proc.returncode != 0:
+        return True
+    gitdir = pathlib.Path(proc.stdout.strip())
+    stamps: list[float] = []
+    for name in ("HEAD", "index"):
+        try:
+            stamps.append((gitdir / name).stat().st_mtime)
+        except OSError:
+            pass
+    return not stamps or now - max(stamps) < grace_hours * 3600
+
+
+def probe_worktree(tree: Worktree, now: float, grace_hours: float) -> None:
+    """يملأ حالَي الشجرة (dirty وactive) لـRK3؛ يُستدعى لغير الأساسية وغير prunable."""
+    tree.dirty = is_dirty(tree.path)
+    tree.active = is_active(tree.path, now, grace_hours)
 
 
 def resolve_main(explicit: str | None) -> str:
@@ -311,6 +360,10 @@ def build_context(
     if note:
         warnings.append(note)
     trees = list_worktrees()
+    now = time.time()
+    for tree in trees:
+        if not tree.primary and not tree.prunable:
+            probe_worktree(tree, now, args.grace_hours)
     open_heads = {p["headRefName"] for p in prs or [] if p.get("state") == "OPEN"}
     merged: dict[str, list[str]] = defaultdict(list)
     for pr in prs or []:
@@ -319,7 +372,7 @@ def build_context(
     tag_out = _git_raw("rev-list", "--tags").stdout.decode("utf-8", "replace")
     ctx = Context(
         main=main,
-        now=time.time(),
+        now=now,
         grace_hours=args.grace_hours,
         live={t.branch for t in trees if t.branch},
         open_heads=open_heads,
@@ -343,6 +396,9 @@ def metrics(
     أمّا RK2 وRK3 فهنا **مرشّحاتٌ** لا قراءةٌ رسميّة: REVIEW يعني «لم يُثبَت الدمج» لا «عملٌ فريد» — ملفٌّ ساخنٌ دُمج بالسحق مع صفوف غيره لا يطابق
     أيَّ نسخةٍ في main فيُعدّ REVIEW ولو دُمج فعلاً — فمرشّحاتُ RK2 حدٌّ أعلى؛ وأشجارُ RK3 حدٌّ أدنى (لا دليلَ فلا تُعدّ). والقراءةُ الرسميّة
     في الخارطة بعينٍ بشريّةٍ فوق هذه الأرقام.
+
+    وشجرةُ RK3 لا تُعدّ إن كانت فيها تغييراتٌ غيرُ مودَعة (الحذفُ يفقدها) أو كانت حيّةً (مجلدُ الأداة داخلها أو HEAD/index حديث:
+    جلسةٌ تعمل فيها)؛ إلّا المجلدَ المحذوفَ (prunable) فلا عملَ فيه. ولا تُفحص العملياتُ لذلك (على ويندوز ينهيها os.kill).
     """
     by_name = {b.name: b for b in records}
     review = [b for b in records if b.verdict == REVIEW]
@@ -356,6 +412,8 @@ def metrics(
                 t.branch in by_name
                 and by_name[t.branch].evidence
                 and by_name[t.branch].age_hours(now) >= grace_hours
+                and not t.dirty
+                and not t.active
             )
         )
     ]
