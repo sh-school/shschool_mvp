@@ -7,7 +7,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 concurrency:
   group: backup-restore-drill
@@ -35,24 +34,28 @@ jobs:
       # للإجراء المحلّي native-postgres أدناه (هذه الوظيفةُ لم تكن تسحب المستودع)
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: كشف توفّر R2
+      - name: كشف توفّر الوجهتين
         id: prep
         run: |
           set -euo pipefail
+          R2=false
+          RW=false
           if [ -n "${{ secrets.R2_ACCESS_KEY_ID }}" ] && [ -n "${{ secrets.R2_BUCKET }}" ]; then
-            echo "r2=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "r2=false" >> "$GITHUB_OUTPUT"
+            R2=true
           fi
           # حاويةُ Railway (W-20261023-018): الأولويةُ لها متى ضُبطت أسرارُها؛ egress الحاويةِ مجّاني بنصّ وثائق Railway.
           if [ -n "${{ secrets.RAILWAY_BACKUP_S3_ENDPOINT }}" ] && [ -n "${{ secrets.RAILWAY_BACKUP_S3_BUCKET }}" ]; then
-            echo "rw=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "rw=false" >> "$GITHUB_OUTPUT"
+            RW=true
+          fi
+          echo "r2=$R2" >> "$GITHUB_OUTPUT"
+          echo "rw=$RW" >> "$GITHUB_OUTPUT"
+          # لا وجهةَ بلا استعادة: غيابُ الاثنتين فشلٌ صريح قبل أيّ تنزيل
+          if [ "$R2" != true ] && [ "$RW" != true ]; then
+            echo "::error::لا وجهةَ للاستعادة: اضبط حاويةَ Railway (RAILWAY_BACKUP_S3_*) أو R2 في البيئة backup"
+            exit 1
           fi
 
-      # حين يكون R2 مضبوطاً لا تُرفع artifacts أصلاً (المستودعُ عامّ)، فالنسخةُ
-      # الأحدثُ تُجلب من الحاوية الخاصّة.
+      # حاويةُ Railway (W-20261023-018) مسارٌ مستقلّ عن R2 ويبقى كما هو
       - name: تنزيل أحدث نسخة من حاوية Railway
         if: steps.prep.outputs.rw == 'true'
         env:
@@ -82,44 +85,6 @@ jobs:
           aws s3 cp "s3://${{ secrets.R2_BUCKET }}/db-backups/$LATEST" "backup/$LATEST" \
             --endpoint-url "${{ secrets.R2_ENDPOINT }}" --only-show-errors
           echo "سيتم اختبار النسخة $LATEST من R2"
-
-      - name: تحديد أحدث تشغيل ناجح للنسخ الاحتياطي
-        id: latest
-        if: steps.prep.outputs.r2 != 'true' && steps.prep.outputs.rw != 'true'
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          RESPONSE="$(
-            curl -fsSL \
-              -H "Authorization: Bearer ${GITHUB_TOKEN}" \
-              -H "Accept: application/vnd.github+json" \
-              -H "X-GitHub-Api-Version: 2022-11-28" \
-              "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/actions/workflows/backup.yml/runs?branch=main&status=success&per_page=1"
-          )"
-
-          RUN_ID="$(
-            printf '%s' "${RESPONSE}" |
-            python3 -c 'import json,sys; data=json.load(sys.stdin); runs=data.get("workflow_runs", []); print(runs[0]["id"] if runs else "")'
-          )"
-
-          if [ -z "${RUN_ID}" ]; then
-            echo "::error::لا يوجد تشغيل ناجح للنسخ الاحتياطي"
-            exit 1
-          fi
-
-          echo "run_id=${RUN_ID}" >> "${GITHUB_OUTPUT}"
-          echo "سيتم اختبار النسخة من التشغيل ${RUN_ID}"
-
-      - name: تنزيل أحدث Artifact للنسخة الاحتياطية
-        if: steps.prep.outputs.r2 != 'true' && steps.prep.outputs.rw != 'true'
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          pattern: db-backup-*
-          path: backup
-          merge-multiple: true
-          run-id: ${{ steps.latest.outputs.run_id }}
-          github-token: ${{ github.token }}
 
       # PostgreSQL 18 الأصليّ (نسخةُ الإنتاج نفسُها) بدل حاويةِ خدمةٍ تُسحب من Docker Hub (سقفُ السحب غيرُ الموثَّق) — W-20261010-016
       - uses: ./.github/actions/native-postgres

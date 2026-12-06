@@ -2,7 +2,7 @@
 > تصليب سير GitHub للنسخ (البيئة `backup` ودور القراءة فقط): [backup_hardening.md](backup_hardening.md)
 
 ## لماذا
-`backup.yml` يسحب القاعدة من GitHub عبر الوكيل العام (`DATABASE_PUBLIC_URL`)، وRailway يحتسب هذا السحب egress
+`backup.yml` يسحب القاعدة من GitHub عبر الوكيل العام (برابط دور القراءة `DATABASE_BACKUP_URL`)، وRailway يحتسب هذا السحب egress
 (5 سنتات للجيجابايت بنصّ وثائقها: "Network egress is charged at $0.05/GB"، وتنصح باستعمال `DATABASE_URL` الخاصّ بدل العام).
 الحلّ الجذريّ: خدمة cron داخل المشروع تسحب بالشبكة الخاصّة (`*.railway.internal`) وتخزّن في Railway Bucket.
 
@@ -25,7 +25,7 @@
    - `BACKUP_PASSPHRASE` = العبارةُ نفسُها المخزّنة في أسرار GitHub (≥ 32 حرفاً) حتى يفكّها اختبار الاسترجاع.
    - `BACKUP_S3_ENDPOINT` = مرجعٌ إلى `ENDPOINT` من الحاوية؛ `BACKUP_S3_BUCKET` ← `BUCKET`؛ `BACKUP_S3_ACCESS_KEY_ID` ← `ACCESS_KEY_ID`؛ `BACKUP_S3_SECRET_ACCESS_KEY` ← `SECRET_ACCESS_KEY`؛ `BACKUP_S3_REGION` ← `REGION`.
    - اختياريّ: `BACKUP_S3_ADDRESSING_STYLE=path` إن أظهر تبويب Credentials أنّ الحاوية تحتاج path-style؛ `BACKUP_KEEP_DAILY_DAYS` (14) و`BACKUP_KEEP_MONTHLY_MONTHS` (12).
-4. أسرار GitHub (Settings ← Secrets ← Actions) لاختبار الاسترجاع: `RAILWAY_BACKUP_S3_ENDPOINT`، `RAILWAY_BACKUP_S3_BUCKET`، `RAILWAY_BACKUP_S3_ACCESS_KEY_ID`، `RAILWAY_BACKUP_S3_SECRET_ACCESS_KEY` (من تبويب Credentials للحاوية). سحبُ الحاوية من GitHub مجّانيّ الـegress.
+4. أسرار حاوية Railway لاختبار الاسترجاع مكانها البيئة `backup` (Settings ← Environments ← backup ← Environment secrets) لا أسرار المستودع: `RAILWAY_BACKUP_S3_ENDPOINT`، `RAILWAY_BACKUP_S3_BUCKET`، `RAILWAY_BACKUP_S3_ACCESS_KEY_ID`، `RAILWAY_BACKUP_S3_SECRET_ACCESS_KEY` (من تبويب Credentials للحاوية). سحبُ الحاوية من GitHub مجّانيّ الـegress.
 5. إن كان دورُ `DATABASE_URL` الخاصّ يقرأ كلّ الجداول فلا حاجةَ لشيء؛ وإلّا فالنسخةُ ناقصة — الاسترجاعُ التجريبيّ في الخطة أدناه هو الفاصل.
 
 ## خطة التحويل
