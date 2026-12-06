@@ -176,3 +176,127 @@ def test_check_name_is_inline_code_and_secrets_are_redacted():
     body = api.writes()[0][2]["body"]
     assert "`[click](https://evil.example)`" in body
     assert "S3cr3t" not in body and "ghp_" not in body
+
+
+# --- مستخرج سطر الخطأ: كتل Run وBOM ورموز الألوان وترتيب الاختيار (مرفق pr_red_extractor_spec.md، الاختبارات 0 إلى 5) ---
+
+ERR_HEAD = "يعدّل بوّابةَ المراجعة"
+# بادئة السجلّ: اسم الوظيفة وسطرُ الخطوة وTAB قبل الطابع الزمنيّ (السجلّ الحقيقي)
+J = "وسمُ تعديل البوّابة\tمساراتُ البوّابة تحتاج وسمَ المالك\t"
+# السجلّ الحقيقي كما هو: أوّل سطر فيه U+FEFF قبل الطابع الزمنيّ، ورموز الألوان بالصيغة الحرفية ^[
+ROWS = """﻿2026-12-06T01:57:54.5900860Z ##[group]Run if [ "$EVENT" = "merge_group" ]; then
+2026-12-06T01:57:54.5901785Z ^[[36;1mif [ "$EVENT" = "merge_group" ]; then^[[0m
+2026-12-06T01:57:54.5902097Z ^[[36;1m  BASE="$BASE_SHA"^[[0m
+2026-12-06T01:57:54.5902325Z ^[[36;1melse^[[0m
+2026-12-06T01:57:54.5902611Z ^[[36;1m  git fetch --no-tags origin "$BASE_REF"^[[0m
+2026-12-06T01:57:54.5902898Z ^[[36;1m  BASE="origin/$BASE_REF"^[[0m
+2026-12-06T01:57:54.5903206Z ^[[36;1mfi^[[0m
+2026-12-06T01:57:54.5903459Z ^[[36;1m# الأداةُ نفسُها من فرع الأساس لا من رأس الطلب^[[0m
+2026-12-06T01:57:54.5903736Z ^[[36;1mTOOL="$(mktemp)"^[[0m
+2026-12-06T01:57:54.5904094Z ^[[36;1mif ! git show "$BASE:scripts/ci_sensitive_paths.py" > "$TOOL"; then^[[0m
+2026-12-06T01:57:54.5904533Z ^[[36;1m  echo "::error::scripts/ci_sensitive_paths.py غائبةٌ في فرع الأساس"^[[0m
+2026-12-06T01:57:54.5904850Z ^[[36;1m  exit 2^[[0m
+2026-12-06T01:57:54.5905085Z ^[[36;1mfi^[[0m
+2026-12-06T01:57:54.5905312Z ^[[36;1mif [ "$EVENT" = "merge_group" ]; then^[[0m
+2026-12-06T01:57:54.5905697Z ^[[36;1m  python3 "$TOOL" gate --base "$BASE" --head-ref "$HEAD_REF" --repo "$REPO"^[[0m
+2026-12-06T01:57:54.5906099Z ^[[36;1melse^[[0m
+2026-12-06T01:57:54.5906427Z ^[[36;1m  python3 "$TOOL" gate --base "$BASE" --pr "$PR_NUMBER" --repo "$REPO"^[[0m
+2026-12-06T01:57:54.5906741Z ^[[36;1mfi^[[0m
+2026-12-06T01:57:54.5929337Z shell: /usr/bin/bash -e {0}
+2026-12-06T01:57:54.5929645Z env:
+2026-12-06T01:57:54.5931935Z   GH_TOKEN: ***
+2026-12-06T01:57:54.5932176Z   EVENT: pull_request
+2026-12-06T01:57:54.5932461Z   PR_NUMBER: 1619
+2026-12-06T01:57:54.5932684Z   BASE_REF: main
+2026-12-06T01:57:54.5932911Z   BASE_SHA:
+2026-12-06T01:57:54.5933135Z   HEAD_REF:
+2026-12-06T01:57:54.5933367Z   REPO: sh-school/shschool_mvp
+2026-12-06T01:57:54.5933615Z ##[endgroup]
+2026-12-06T01:57:54.7180685Z From https://github.com/sh-school/shschool_mvp
+2026-12-06T01:57:54.7181388Z  * branch              main       -> FETCH_HEAD
+2026-12-06T01:57:57.2215364Z ##[error]يعدّل بوّابةَ المراجعة (`.github/workflows/backup-restore-test.yml`, `.github/workflows/backup.yml`) ولا يحمل وسم «تعديل-بوابة». الوسمُ يضعه المالك اعتماداً للطلب؛ وسمُ «مراجعة-أمنية-إلزامية» وحدَه لا يكفي.
+2026-12-06T01:57:57.2282555Z ##[error]Process completed with exit code 1.
+"""
+REAL_LOG = "\n".join(J + r for r in ROWS.splitlines())
+
+
+def _row(text: str, job: str = "وظيفة", step: str = "خطوة") -> str:
+    """سطرُ سجلٍّ اصطناعيّ بصيغة `--log-failed`: وظيفة TAB خطوة TAB طابع زمنيّ ثم النصّ."""
+    return f"{job}\t{step}\t2026-12-06T01:57:54.5900860Z {text}"
+
+
+def test_extractor_real_log_fixture_starts_with_real_error():
+    assert pr.first_error(REAL_LOG).startswith(ERR_HEAD)
+    # بلا سطور ##[error] لا يجوز أن يُلتقط echo من كتلة Run؛ ولو فشل نزع BOM لما عُرفت الكتلة فالتُقط
+    no_err = "\n".join(ln for ln in REAL_LOG.splitlines() if "##[error]" not in ln)
+    assert pr.first_error(no_err) == ""
+
+
+def test_extractor_incident_skips_echo_in_run_block_and_picks_error_tag():
+    log = "\n".join(
+        [
+            _row('##[group]Run if [ "$EVENT" = "merge_group" ]; then'),
+            _row(
+                '^[[36;1m  echo "::error::scripts/ci_sensitive_paths.py غائبةٌ في فرع الأساس"^[[0m'
+            ),
+            _row("##[endgroup]"),
+            _row(
+                f"##[error]{ERR_HEAD} (`.github/workflows/backup.yml`) ولا يحمل وسم «تعديل-بوابة»."
+            ),
+            _row("##[error]Process completed with exit code 1."),
+        ]
+    )
+    out = pr.first_error(log)
+    assert out.startswith(ERR_HEAD)
+    assert "echo" not in out and "[36;1m" not in out and "##[error]" not in out
+
+
+def test_extractor_real_esc_byte_gives_same_result_as_caret_form():
+    log = "\n".join(
+        [
+            _row('##[group]Run echo "::error::x"'),
+            _row('^[[36;1m  echo "::error::x"^[[0m'),
+            _row("##[endgroup]"),
+            _row(f"##[error]{ERR_HEAD} للطلب"),
+            _row("##[error]Process completed with exit code 1."),
+        ]
+    )
+    assert pr.first_error(log.replace("^[", "\x1b")) == pr.first_error(log)
+    assert pr.first_error(log.replace("^[", "\x1b")).startswith(ERR_HEAD)
+
+
+def test_extractor_outside_run_error_line_beats_exit_code():
+    log = "\n".join(
+        [
+            _row("##[group]Run pytest -q"),
+            _row("^[[36;1mpytest error-mode^[[0m"),
+            _row("##[endgroup]"),
+            _row("FAILED tests/test_x.py::test_y - AssertionError"),
+            _row("##[error]Process completed with exit code 1."),
+        ]
+    )
+    assert pr.first_error(log) == "FAILED tests/test_x.py::test_y - AssertionError"
+
+
+def test_extractor_run_block_only_falls_back_to_exit_code_line():
+    log = "\n".join(
+        [
+            _row("##[group]Run echo error"),
+            _row("exit 2"),
+            _row("##[endgroup]"),
+            _row("##[error]Process completed with exit code 2."),
+        ]
+    )
+    assert pr.first_error(log) == "Process completed with exit code 2."
+
+
+def test_extractor_non_run_group_is_real_output():
+    log = "\n".join(
+        [
+            _row("##[group]Annotations"),
+            _row("Error: boom happened"),
+            _row("##[endgroup]"),
+            _row("##[error]Process completed with exit code 1."),
+        ]
+    )
+    assert pr.first_error(log) == "Error: boom happened"
