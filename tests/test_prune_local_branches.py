@@ -18,6 +18,7 @@ import pathlib
 import shutil
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -107,7 +108,9 @@ class World:
         )
         return proc.returncode == 0
 
-    def run(self, *args: str, prs: list[dict] | None = None) -> subprocess.CompletedProcess[str]:
+    def run(
+        self, *args: str, prs: list[dict] | None = None, cwd: pathlib.Path | None = None
+    ) -> subprocess.CompletedProcess[str]:
         extra = list(FLAGS)
         if prs is not None:
             prs_file = self.root / "prs.json"
@@ -115,7 +118,8 @@ class World:
             extra = ["--no-fetch", "--prs-json", str(prs_file)]
         return subprocess.run(
             [sys.executable, str(SCRIPT), *extra, *args],
-            cwd=self.repo,
+            cwd=cwd
+            or self.repo,  # cwd: تشغيلٌ من داخل شجرةٍ بعينها (RK3: مجلدُ عمل الأداة يجعلها حيّة)
             env=self.env,
             capture_output=True,
             text=True,
@@ -123,8 +127,10 @@ class World:
             timeout=180,
         )
 
-    def report(self, *args: str, prs: list[dict] | None = None) -> dict:
-        proc = self.run("--json", *args, prs=prs)
+    def report(
+        self, *args: str, prs: list[dict] | None = None, cwd: pathlib.Path | None = None
+    ) -> dict:
+        proc = self.run("--json", *args, prs=prs, cwd=cwd)
         assert proc.returncode == 0, proc.stdout + proc.stderr
         return json.loads(proc.stdout)
 
@@ -266,12 +272,54 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> tuple[World, list[dict
     return build_template(tmp_path_factory.mktemp("prune-template"))
 
 
-def fresh_world(template: tuple[World, list[dict]], root: pathlib.Path) -> tuple[World, list[dict]]:
-    """نسخةٌ من القالب بشجرة عملٍ حيّةٍ على feat/live (تسجيلُ الشجرة يحمل مساراً مطلقاً فلا يُنسخ)."""
+def copy_world(template: tuple[World, list[dict]], root: pathlib.Path) -> tuple[World, list[dict]]:
+    """نسخةٌ من القالب بلا شجرة عمل (تسجيلُ الشجرة يحمل مساراً مطلقاً فلا يُنسخ)."""
     source, prs = template
-    w = World(root, copy_of=source.repo)
+    return World(root, copy_of=source.repo), prs
+
+
+def fresh_world(template: tuple[World, list[dict]], root: pathlib.Path) -> tuple[World, list[dict]]:
+    """نسخةٌ من القالب بشجرة عملٍ حيّةٍ على feat/live."""
+    w, prs = copy_world(template, root)
     w.git("worktree", "add", "-q", str(root / "live-tree"), "feat/live")
     return w, prs
+
+
+# ── أدواتُ الشجرة لاختبارات RK3 ──
+
+OLD_DAYS = 10  # أقدم من مهلة 48 ساعة
+
+
+def tree_git_dir(w: World, tree: pathlib.Path) -> pathlib.Path:
+    """مجلدُ git الخاصّ بالشجرة (`.git/worktrees/<الاسم>`)، وفيه HEAD وindex الخاصّان بها."""
+    out = subprocess.run(
+        ["git", "-C", str(tree), "rev-parse", "--absolute-git-dir"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env=w.env,
+        check=True,
+    )
+    return pathlib.Path(out.stdout.strip())
+
+
+def set_tree_mtime(w: World, tree: pathlib.Path, when: float) -> None:
+    """يضبط وقتَ تعديل HEAD وindex في مجلد git للشجرة؛ المهلةُ تُحسب منهما."""
+    gitdir = tree_git_dir(w, tree)
+    for name in ("HEAD", "index"):
+        os.utime(gitdir / name, (when, when))
+
+
+def add_idle_tree(w: World, root: pathlib.Path, branch: str, name: str) -> pathlib.Path:
+    """شجرةٌ جديدةٌ على فرعٍ بعينه، وHEAD/index فيها قديمان فلا تُعدّ حيّةً بالمهلة."""
+    tree = root / name
+    w.git("worktree", "add", "-q", str(tree), branch)
+    set_tree_mtime(w, tree, time.time() - OLD_DAYS * 86400)
+    return tree
+
+
+def rk3_candidates(w: World, prs: list[dict], cwd: pathlib.Path | None = None) -> int:
+    return w.report(prs=prs, cwd=cwd)["metrics"]["RK3_candidates"]
 
 
 @pytest.fixture(scope="module")
@@ -505,6 +553,9 @@ def test_delete_refuses_when_the_tip_moved_after_the_verdict(tmp_path, monkeypat
 
 def test_metrics_follow_the_roadmap_definitions(world):
     w, prs = world
+    # شجرةُ feat/live أُنشئت الآن فـHEAD/index فيها حديثان فتُعدّ «حيّة» (لا تُعدّ مرشّحةً لـRK3)؛
+    # نُرجعهما إلى ما قبل المهلة لتبقى الشجرةُ مرشّحةً ويبقى التوكيدُ RK3 == 1 صحيحاً.
+    set_tree_mtime(w, w.root / "live-tree", time.time() - OLD_DAYS * 86400)
     report = w.report(prs=prs)
     records = report["records"]
     metrics = report["metrics"]
@@ -520,6 +571,58 @@ def test_metrics_follow_the_roadmap_definitions(world):
         "max": 40,
         "exceeded": False,
     }
+
+
+def test_rk3_candidate_is_a_merged_old_clean_idle_tree(
+    template: tuple[World, list[dict]], tmp_path: pathlib.Path
+) -> None:
+    w, prs = copy_world(template, tmp_path)
+    add_idle_tree(w, tmp_path, "feat/ff-merged", "tree")
+
+    assert rk3_candidates(w, prs) == 1
+
+
+def test_rk3_skips_a_tree_with_an_untracked_file(
+    template: tuple[World, list[dict]], tmp_path: pathlib.Path
+) -> None:
+    """ملفٌّ جديدٌ غيرُ متتبَّع: الشجرةُ فيها عملٌ لم يُودَع، والحذفُ يفقده."""
+    w, prs = copy_world(template, tmp_path)
+    tree = add_idle_tree(w, tmp_path, "feat/ff-merged", "tree")
+    (tree / "new-note.txt").write_text("لم يُودَع", encoding="utf-8")
+
+    assert rk3_candidates(w, prs) == 0
+
+
+def test_rk3_skips_a_tree_the_tool_runs_inside(
+    template: tuple[World, list[dict]], tmp_path: pathlib.Path
+) -> None:
+    """مجلدُ عمل العملية داخل الشجرة ⇒ الشجرةُ حيّة (جلسةٌ تعمل فيها) حتى لو كان HEAD/index قديمين."""
+    w, prs = copy_world(template, tmp_path)
+    tree = add_idle_tree(w, tmp_path, "feat/ff-merged", "tree")
+
+    assert rk3_candidates(w, prs, cwd=tree) == 0
+
+
+@pytest.mark.parametrize("touched", ["HEAD", "index"])
+def test_rk3_skips_a_tree_whose_head_or_index_changed_within_the_grace_window(
+    template: tuple[World, list[dict]], tmp_path: pathlib.Path, touched: str
+) -> None:
+    w, prs = copy_world(template, tmp_path)
+    tree = add_idle_tree(w, tmp_path, "feat/ff-merged", "tree")
+    os.utime(tree_git_dir(w, tree) / touched, None)  # الآن، أي داخل المهلة
+
+    assert rk3_candidates(w, prs) == 0
+
+
+def test_rk3_keeps_a_prunable_tree_whose_folder_is_gone_as_candidate(
+    template: tuple[World, list[dict]], tmp_path: pathlib.Path
+) -> None:
+    """مجلدٌ محذوفٌ (prunable) لا عملَ فيه ولا جلسةَ تعمل فيه: مرشّحٌ بلا فحص الحالة."""
+    w, prs = copy_world(template, tmp_path)
+    tree = add_idle_tree(w, tmp_path, "feat/ff-merged", "tree")
+    shutil.rmtree(tree)
+
+    assert rk3_candidates(w, prs) == 1
 
 
 def test_the_review_ceiling_is_flagged_when_exceeded():
