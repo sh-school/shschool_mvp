@@ -28,7 +28,7 @@ click-repl==0.4.1
 colorama==0.4.6
 constantly==23.10.4
 cron_descriptor==2.0.6
-cryptography==50.0.2
+cryptography==51.0.0
 cssselect2==0.10.1
 daphne==4.2.3
 Django==5.2.19
