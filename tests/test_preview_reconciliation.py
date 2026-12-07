@@ -57,7 +57,7 @@ def _teacher(school, *, employee_number=""):
     from tests.conftest import MembershipFactory, RoleFactory, UserFactory
 
     role = RoleFactory(school=school, name="teacher")
-    user = UserFactory(full_name="موظّف-106", employee_number=employee_number)
+    user = UserFactory(full_name="موظف اختبار المطابقة", employee_number=employee_number)
     MembershipFactory(user=user, school=school, role=role)
     return user
 
