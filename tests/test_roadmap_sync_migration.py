@@ -12587,3 +12587,128 @@ def test_0121_spec_codes_pr_text_and_dependency_on_0120() -> None:
     assert _sync121.Migration.dependencies == [
         ("roadmap", "0120_close_rep08_note_rep09_2026_12_05")
     ]
+
+
+# ── 0122: ملاحظة تقدّم REP-15 بعد #1619 دون إغلاق البند (2026-12-07) ──
+
+_sync122 = importlib.import_module("roadmap.migrations.0122_sync_rep15_2026_12_07")
+
+
+def _line122(text: str) -> str:
+    return f"{_sync122.STAMP} {text}"
+
+
+def test_0122_todo_becomes_doing_once_and_adds_both_prs() -> None:
+    _item112("REP-15", status="todo", progress=0, pr="#1580")
+    assert _sync122.note_rep15(RoadmapItem) == ["REP-15"]
+    item = RoadmapItem.objects.get(code="REP-15")
+    assert item.status == "doing"
+    assert item.note == f"قديمة\n{_line122(_sync122.REP15_TEXT)}"
+    assert item.note.count(_line122(_sync122.REP15_TEXT)) == 1
+    assert item.pr == "#1580 #1619 #1595"
+
+
+def test_0122_doing_and_blocked_keep_their_status_but_get_the_note_and_prs() -> None:
+    for status in ("doing", "blocked"):
+        _item112("REP-15", status=status, progress=25, pr="#1580")
+        assert _sync122.note_rep15(RoadmapItem) == ["REP-15"], status
+        item = RoadmapItem.objects.get(code="REP-15")
+        assert item.status == status
+        assert item.note == f"قديمة\n{_line122(_sync122.REP15_TEXT)}"
+        assert item.pr == "#1580 #1619 #1595"
+        RoadmapItem.objects.filter(code="REP-15").delete()
+
+
+def test_0122_runs_twice_without_repeating_the_note_or_the_prs() -> None:
+    _item112("REP-15", status="todo", progress=0, pr="#1580")
+    _sync122.forwards(_Apps106, None)
+    _sync122.forwards(_Apps106, None)
+    assert _sync122.note_rep15(RoadmapItem) == []
+    item = RoadmapItem.objects.get(code="REP-15")
+    assert item.note.count(_line122(_sync122.REP15_TEXT)) == 1
+    assert item.pr.split().count("#1619") == 1
+    assert item.pr.split().count("#1595") == 1
+    assert item.pr == "#1580 #1619 #1595"
+
+
+def test_0122_pr_already_holding_both_numbers_is_not_repeated() -> None:
+    _item112("REP-15", status="doing", progress=25, pr="#1595 #1619")
+    assert _sync122.note_rep15(RoadmapItem) == ["REP-15"]
+    assert RoadmapItem.objects.get(code="REP-15").pr == "#1595 #1619"
+
+
+def test_0122_done_rep15_is_left_untouched() -> None:
+    _item112("REP-15", status="done", progress=100, end_date=None, pr="#1580")
+    assert _sync122.note_rep15(RoadmapItem) == []
+    item = RoadmapItem.objects.get(code="REP-15")
+    assert (item.status, item.progress, item.end_date, item.note, item.pr) == (
+        "done",
+        100,
+        None,
+        "قديمة",
+        "#1580",
+    )
+
+
+def test_0122_pr_that_would_exceed_64_chars_stays_as_it_is() -> None:
+    existing = " ".join(f"#{n}" for n in range(1000, 1010))
+    assert len(existing) <= 64 and len(f"{existing} #1619 #1595") > 64
+    _item112("REP-15", status="todo", progress=0, pr=existing)
+    assert _sync122.note_rep15(RoadmapItem) == ["REP-15"]
+    item = RoadmapItem.objects.get(code="REP-15")
+    assert item.pr == existing
+    assert item.status == "doing"
+    assert item.note == f"قديمة\n{_line122(_sync122.REP15_TEXT)}"
+
+
+def test_0122_leaves_progress_dates_gate_criterion_and_title_as_they_are() -> None:
+    from datetime import date
+
+    _item112("REP-15", status="todo", progress=0, pr="#1580")
+    _sync122.forwards(_Apps106, None)
+    item = RoadmapItem.objects.get(code="REP-15")
+    assert (item.progress, item.start_date, item.end_date) == (
+        0,
+        date(2026, 11, 20),
+        date(2026, 12, 2),
+    )
+    assert item.gate == "owner"
+    assert (item.title, item.criterion, item.lane) == (
+        "بندٌ اختباريّ",
+        "معيارٌ اختباريّ",
+        "ops",
+    )
+
+
+def test_0122_does_not_touch_other_items() -> None:
+    _item112("REP-16", status="todo", progress=0, pr="#1596")
+    _item112("REP-09", status="doing", progress=40, note="قديمة", pr="#1595")
+    _sync122.forwards(_Apps106, None)
+    for code, status, progress, pr in (
+        ("REP-16", "todo", 0, "#1596"),
+        ("REP-09", "doing", 40, "#1595"),
+    ):
+        item = RoadmapItem.objects.get(code=code)
+        assert (item.status, item.progress, item.note, item.pr) == (
+            status,
+            progress,
+            "قديمة",
+            pr,
+        ), code
+
+
+def test_0122_empty_database_and_missing_item_are_noops() -> None:
+    _sync122.forwards(_Apps106, None)
+    assert RoadmapItem.objects.count() == 0
+    assert _sync122.note_rep15(RoadmapItem) == []
+    _item112("REP-09", status="doing", progress=40, pr="#1595")
+    _sync122.forwards(_Apps106, None)
+    assert not RoadmapItem.objects.filter(code="REP-15").exists()
+
+
+def test_0122_spec_codes_prs_text_and_dependency_on_0121() -> None:
+    assert _sync122.REP15 == "REP-15"
+    assert _sync122.REP15_PRS == "#1619 #1595"
+    assert _sync122.REP15_TEXT.startswith("#1619: وظيفة النسخ تفشل صراحةً")
+    assert _sync122.REP15_TEXT.endswith("**باقٍ:** حذفه، وRK10 = 0 بالأداة، ثم الإغلاق.")
+    assert _sync122.Migration.dependencies == [("roadmap", "0121_close_rep16_2026_12_06")]
