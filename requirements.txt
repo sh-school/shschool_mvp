@@ -11,7 +11,7 @@ attrs==26.1.0
 autobahn==26.11.2
 Automat==25.4.16
 billiard==4.3.2
-boto3==1.44.12
+boto3==1.44.18
 brotli==1.2.1
 cbor2==6.3.0
 celery==5.7.0
@@ -31,7 +31,7 @@ cron_descriptor==2.0.6
 cryptography==50.0.2
 cssselect2==0.10.1
 daphne==4.2.3
-Django==5.2.19
+Django==5.2.20
 django-celery-beat==2.8.1
 django-cors-headers==4.9.0
 django-csp==4.0
@@ -61,7 +61,7 @@ iniconfig==2.3.1
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
 kombu==5.7.0
-lxml==6.1.3
+lxml==6.2.1
 Markdown==3.11.4
 msgpack==1.2.4
 multidict==6.9.1
@@ -71,14 +71,14 @@ openpyxl==3.1.5
 ortools==9.15.6755
 oscrypto==1.3.0
 packaging==26.4
-pandas==3.1.1
+pandas==3.1.2
 pathspec==1.1.1
 pdfminer.six==20260107
 pdfplumber==0.11.11
 pillow==13.0.0
 # صورُ آيفون (HEIC) في أعذار الغياب — تُحوَّل JPEG في الخادم (core/photo_privacy.py)
 pillow-heif==1.9.0
-platformdirs==4.14.8
+platformdirs==4.14.9
 playwright==1.65.2
 pluggy==1.7.0
 prometheus_client==0.26.0
@@ -100,11 +100,11 @@ pyee==13.0.1
 pyHanko==0.38.2
 pyhanko-certvalidator==0.33.0
 PyJWT==2.15.1
-pyOpenSSL==26.4.0
-pyotp==2.12.1
+pyOpenSSL==26.5.1
+pyotp==2.12.4
 pypdf==7.2.0
 pypdfium2==5.15.2
-pyphen==0.18.1
+pyphen==0.19.0
 python-bidi==0.6.12
 python-crontab==3.4.0
 python-dateutil==2.9.0.post0
@@ -117,7 +117,7 @@ PyYAML==6.0.4
 qrcode==8.2
 redis==8.2.0
 referencing==0.37.0
-reportlab==5.1.2
+reportlab==5.1.3
 requests==2.34.2
 rlPyCairo==0.4.0
 rpds-py==2026.9.1
@@ -125,12 +125,12 @@ sentry-sdk[django]>=2.75.0,<3
 service-identity==26.1.0
 six==1.17.0
 sqlparse==0.6.1
-svglib==2.4.0
+svglib==2.5.0
 tinycss2==1.5.1
 tinyhtml5==2.1.0
-twilio==9.13.0
+twilio==9.14.0
 Twisted==26.10.0
-txaio==26.6.1
+txaio==26.11.1
 typing_extensions==4.16.0
 tzdata==2026.6
 tzlocal==5.4.5
@@ -139,7 +139,7 @@ uritemplate==4.2.0
 uritools==7.0.1
 urllib3==2.8.0
 vine==5.1.0
-wcwidth==0.9.5
+wcwidth==0.9.6
 weasyprint==70.0
 webencodings==0.6.1
 xhtml2pdf==0.2.29

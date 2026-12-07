@@ -10,9 +10,9 @@ pytest-django==4.14.0
 pytest-asyncio==1.5.0
 pytest-xdist==3.8.0          # Parallel test execution across CPU cores
 pytest-testmon==2.4.1        # Incremental testing — only run tests affected by changes
-coverage==7.17.5
+coverage==7.18.0
 factory-boy==3.3.3
-Faker==40.63.0
+Faker==40.69.0
 
 # Code quality
 black==26.10.1
@@ -23,10 +23,10 @@ ruff==0.4.4  # ثابتٌ عمداً — يطابق CI (quality-gate.yml) وpre-
 -r requirements-mypy.txt
 
 # Load testing
-locust==2.47.0
+locust==2.48.0
 
 # Mutation testing (quality.yml الأسبوعيّ + make test-mutmut)
-mutmut==3.8.1
+mutmut==3.10.0
 
 # تنظيف تاريخ git (أداةُ مالكٍ، لا تدخل صورةَ الإنتاج)
 git-filter-repo==2.47.0
@@ -43,4 +43,4 @@ django-migration-linter==7.0.0
 # اختبارات المتصفّح (tests/e2e/ + بوّابة axe-core الحيّة، P2-1) — playwright
 # نفسُه في requirements.txt، لكنّ إضافة pytest عليه أداةُ اختبارٍ لا إنتاج.
 pytest-playwright==0.10.0
-axe-playwright-python==0.1.9
+axe-playwright-python==0.1.10
