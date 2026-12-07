@@ -12712,3 +12712,155 @@ def test_0122_spec_codes_prs_text_and_dependency_on_0121() -> None:
     assert _sync122.REP15_TEXT.startswith("#1619: وظيفة النسخ تفشل صراحةً")
     assert _sync122.REP15_TEXT.endswith("**باقٍ:** حذفه، وRK10 = 0 بالأداة، ثم الإغلاق.")
     assert _sync122.Migration.dependencies == [("roadmap", "0121_close_rep16_2026_12_06")]
+
+
+# ── 0123: REP-13 قيد التنفيذ وتصحيح ملاحظة REP-15 دون إغلاق (2026-12-07) ──
+
+_sync123 = importlib.import_module("roadmap.migrations.0123_sync_rep13_rep15_2026_12_07")
+
+
+def _line123(text: str) -> str:
+    return f"{_sync123.STAMP} {text}"
+
+
+def test_0123_rep13_todo_becomes_doing_once_and_gets_its_note() -> None:
+    _item112("REP-13", status="todo", progress=0, pr="#1580")
+    _sync123.forwards(_Apps106, None)
+    item = RoadmapItem.objects.get(code="REP-13")
+    assert item.status == "doing"
+    assert item.note == f"قديمة\n{_line123(_sync123.REP13_TEXT)}"
+    assert item.note.count(_line123(_sync123.REP13_TEXT)) == 1
+
+
+def test_0123_rep13_doing_and_blocked_keep_their_status_but_get_the_note() -> None:
+    for status in ("doing", "blocked"):
+        _item112("REP-13", status=status, progress=25)
+        assert _sync123.forwards(_Apps106, None) is None
+        item = RoadmapItem.objects.get(code="REP-13")
+        assert item.status == status, status
+        assert item.note == f"قديمة\n{_line123(_sync123.REP13_TEXT)}", status
+        RoadmapItem.objects.filter(code="REP-13").delete()
+
+
+def test_0123_rep15_keeps_any_non_done_status_and_gets_the_correction_once() -> None:
+    for status in ("todo", "doing", "blocked"):
+        _item112("REP-15", status=status, progress=25, pr="#1580")
+        _sync123.forwards(_Apps106, None)
+        item = RoadmapItem.objects.get(code="REP-15")
+        assert item.status == status, status
+        assert item.note == f"قديمة\n{_line123(_sync123.REP15_TEXT)}", status
+        assert item.pr == "#1580", status
+        RoadmapItem.objects.filter(code="REP-15").delete()
+
+
+def test_0123_runs_twice_without_repeating_any_line() -> None:
+    _item112("REP-13", status="todo", progress=0)
+    _item112("REP-15", status="todo", progress=0)
+    _sync123.forwards(_Apps106, None)
+    _sync123.forwards(_Apps106, None)
+    assert _sync123._sync_one(RoadmapItem, "REP-13", _sync123.REP13_TEXT, True) == []
+    assert _sync123._sync_one(RoadmapItem, "REP-15", _sync123.REP15_TEXT, False) == []
+    for code, text in (("REP-13", _sync123.REP13_TEXT), ("REP-15", _sync123.REP15_TEXT)):
+        note = RoadmapItem.objects.get(code=code).note
+        assert note.count(_line123(text)) == 1, code
+
+
+def test_0123_developer_note_is_kept_and_the_line_is_appended() -> None:
+    _item112("REP-13", status="doing", progress=25, note="ملاحظة المطوّر")
+    _sync123.forwards(_Apps106, None)
+    assert RoadmapItem.objects.get(code="REP-13").note == (
+        f"ملاحظة المطوّر\n{_line123(_sync123.REP13_TEXT)}"
+    )
+
+
+def test_0123_done_items_are_left_untouched() -> None:
+    for code in ("REP-13", "REP-15"):
+        _item112(code, status="done", progress=100, end_date=None, pr="#1580")
+    _sync123.forwards(_Apps106, None)
+    for code in ("REP-13", "REP-15"):
+        item = RoadmapItem.objects.get(code=code)
+        assert (item.status, item.progress, item.end_date, item.note, item.pr) == (
+            "done",
+            100,
+            None,
+            "قديمة",
+            "#1580",
+        ), code
+
+
+def test_0123_leaves_progress_dates_gate_criterion_and_title_as_they_are() -> None:
+    from datetime import date
+
+    _item112("REP-13", status="todo", progress=0, pr="#1580")
+    _item112("REP-15", status="todo", progress=0, pr="#1580")
+    _sync123.forwards(_Apps106, None)
+    for code in ("REP-13", "REP-15"):
+        item = RoadmapItem.objects.get(code=code)
+        assert (item.progress, item.start_date, item.end_date) == (
+            0,
+            date(2026, 11, 20),
+            date(2026, 12, 2),
+        ), code
+        assert item.gate == "owner", code
+        assert (item.title, item.criterion, item.lane, item.pr) == (
+            "بندٌ اختباريّ",
+            "معيارٌ اختباريّ",
+            "ops",
+            "#1580",
+        ), code
+
+
+def test_0123_does_not_touch_other_items() -> None:
+    _item112("REP-16", status="todo", progress=0, pr="#1596")
+    _item112("REP-09", status="doing", progress=40, note="قديمة", pr="#1595")
+    _sync123.forwards(_Apps106, None)
+    for code, status, progress, pr in (
+        ("REP-16", "todo", 0, "#1596"),
+        ("REP-09", "doing", 40, "#1595"),
+    ):
+        item = RoadmapItem.objects.get(code=code)
+        assert (item.status, item.progress, item.note, item.pr) == (
+            status,
+            progress,
+            "قديمة",
+            pr,
+        ), code
+
+
+def test_0123_empty_database_and_missing_items_are_noops() -> None:
+    _sync123.forwards(_Apps106, None)
+    assert RoadmapItem.objects.count() == 0
+    _item112("REP-09", status="doing", progress=40, pr="#1595")
+    _sync123.forwards(_Apps106, None)
+    assert not RoadmapItem.objects.filter(code__in=["REP-13", "REP-15"]).exists()
+    assert RoadmapItem.objects.get(code="REP-09").note == "قديمة"
+
+
+def test_0123_one_missing_item_does_not_block_the_other() -> None:
+    _item112("REP-15", status="todo", progress=0, pr="#1580")
+    _sync123.forwards(_Apps106, None)
+    assert not RoadmapItem.objects.filter(code="REP-13").exists()
+    assert RoadmapItem.objects.get(code="REP-15").note == (
+        f"قديمة\n{_line123(_sync123.REP15_TEXT)}"
+    )
+
+
+def test_0123_public_text_has_no_local_path_host_or_long_hex() -> None:
+    import re
+
+    for text in (_sync123.REP13_TEXT, _sync123.REP15_TEXT):
+        assert not re.search(r"[A-Za-z]:[\\/]", text)
+        assert "/Users/" not in text
+        assert not re.search(r"[a-z0-9-]+\.[a-z]{2,}", text, re.IGNORECASE)
+        assert not re.search(r"[0-9a-fA-F]{7,}", text)
+
+
+def test_0123_spec_codes_texts_and_dependency_on_0122() -> None:
+    assert _sync123.REP13 == "REP-13"
+    assert _sync123.REP15 == "REP-15"
+    assert _sync123.STAMP == "[2026-12-07]"
+    assert _sync123.REP13_TEXT.startswith("أُعيدت كتابة تاريخ المستودع")
+    assert _sync123.REP13_TEXT.endswith("ثم التحقّق منه والإغلاق.")
+    assert _sync123.REP15_TEXT.startswith("تصحيح لسطر 2026-12-07 (#1619)")
+    assert _sync123.REP15_TEXT.endswith("بقية السطر كما هي.")
+    assert _sync123.Migration.dependencies == [("roadmap", "0122_sync_rep15_2026_12_07")]
