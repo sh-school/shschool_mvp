@@ -12864,3 +12864,198 @@ def test_0123_spec_codes_texts_and_dependency_on_0122() -> None:
     assert _sync123.REP15_TEXT.startswith("تصحيح لسطر 2026-12-07 (#1619)")
     assert _sync123.REP15_TEXT.endswith("بقية السطر كما هي.")
     assert _sync123.Migration.dependencies == [("roadmap", "0122_sync_rep15_2026_12_07")]
+
+
+# ── 0124: إغلاق REP-20 تمرين التراجع وتسجيل RK9 = 1 (2026-12-08) ──
+
+_sync124 = importlib.import_module("roadmap.migrations.0124_close_rep20_2026_12_08")
+
+
+class _Apps124:
+    @staticmethod
+    def get_model(_app: str, name: str) -> object:
+        return {"RoadmapItem": RoadmapItem, "RoadmapKpi": RoadmapKpi}[name]
+
+
+def _line124(text: str) -> str:
+    return f"{_sync124.STAMP} {text}"
+
+
+def _rk9(**over: object) -> RoadmapKpi:
+    from datetime import date
+
+    fields: dict[str, object] = {
+        "name": "تمارين التراجع الناجحة (آخر 90 يوماً)",
+        "baseline": 0.0,
+        "target": 2.0,
+        "current": 0.0,
+        "direction": "up",
+        "source": "قياس سابق",
+        "measured_at": date(2026, 12, 1),
+        "history": [{"d": "2026-12-01", "v": 0}],
+    }
+    fields.update(over)
+    return RoadmapKpi.objects.create(code="RK9", lane="ops", **fields)
+
+
+def test_0124_closes_rep20_once_and_adds_the_pr() -> None:
+    from datetime import date
+
+    _item112("REP-20", status="doing", progress=90, end_date=None, pr="#1580")
+    assert _sync124.close_rep20(RoadmapItem) == ["REP-20"]
+    item = RoadmapItem.objects.get(code="REP-20")
+    assert (item.status, item.progress, item.end_date) == ("done", 100, date(2026, 12, 8))
+    assert item.note == f"قديمة\n{_line124(_sync124.REP20_TEXT)}"
+    assert item.pr == "#1580 #1629"
+
+
+def test_0124_runs_twice_without_repeating_the_note_pr_or_the_point() -> None:
+    _item112("REP-20", status="doing", progress=90, end_date=None, pr="#1580")
+    _rk9()
+    _sync124.forwards(_Apps124, None)
+    _sync124.forwards(_Apps124, None)
+    assert _sync124.close_rep20(RoadmapItem) == []
+    assert _sync124.record_rk9(RoadmapKpi) == []
+    item = RoadmapItem.objects.get(code="REP-20")
+    assert item.note.count(_line124(_sync124.REP20_TEXT)) == 1
+    assert item.pr.split().count("#1629") == 1
+    kpi = RoadmapKpi.objects.get(code="RK9")
+    assert kpi.source.count(_sync124.RK9_SOURCE) == 1
+    assert kpi.history.count({"d": "2026-12-08", "v": 1}) == 1
+    assert len(kpi.history) == 2
+
+
+def test_0124_done_rep20_is_left_untouched() -> None:
+    from datetime import date
+
+    _item112("REP-20", status="done", progress=100, end_date=None, pr="#1629")
+    assert _sync124.close_rep20(RoadmapItem) == []
+    item = RoadmapItem.objects.get(code="REP-20")
+    assert (item.status, item.progress, item.end_date, item.note, item.pr) == (
+        "done",
+        100,
+        None,
+        "قديمة",
+        "#1629",
+    )
+    assert item.start_date == date(2026, 11, 20)
+
+
+def test_0124_keeps_an_end_date_already_set() -> None:
+    from datetime import date
+
+    _item112("REP-20", status="doing", progress=90, end_date=date(2026, 12, 2), pr="#1580")
+    _sync124.close_rep20(RoadmapItem)
+    item = RoadmapItem.objects.get(code="REP-20")
+    assert (item.status, item.progress, item.end_date) == ("done", 100, date(2026, 12, 2))
+
+
+def test_0124_pr_that_would_exceed_64_chars_stays_as_it_is() -> None:
+    existing = " ".join(f"#{n}" for n in range(1000, 1010))
+    assert len(existing) <= 64 and len(f"{existing} #1629") > 64
+    _item112("REP-20", status="doing", progress=90, end_date=None, pr=existing)
+    assert _sync124.close_rep20(RoadmapItem) == ["REP-20"]
+    item = RoadmapItem.objects.get(code="REP-20")
+    assert item.pr == existing
+    assert item.status == "done"
+
+
+def test_0124_leaves_start_gate_criterion_and_title_as_they_are() -> None:
+    from datetime import date
+
+    _item112("REP-20", status="doing", progress=90, end_date=None, pr="#1580")
+    _sync124.forwards(_Apps124, None)
+    item = RoadmapItem.objects.get(code="REP-20")
+    assert (item.start_date, item.gate, item.title, item.criterion) == (
+        date(2026, 11, 20),
+        "owner",
+        "بندٌ اختباريّ",
+        "معيارٌ اختباريّ",
+    )
+
+
+def test_0124_rk9_at_zero_becomes_one_with_one_point_and_source() -> None:
+    from datetime import date
+
+    _rk9(current=0.0, history=[], measured_at=None)
+    assert _sync124.record_rk9(RoadmapKpi) == ["RK9"]
+    kpi = RoadmapKpi.objects.get(code="RK9")
+    assert (kpi.current, kpi.measured_at) == (1, date(2026, 12, 8))
+    assert kpi.history == [{"d": "2026-12-08", "v": 1}]
+    assert kpi.source == f"قياس سابق ({_sync124.RK9_SOURCE})"
+    assert (kpi.baseline, kpi.target, kpi.direction) == (0.0, 2.0, "up")
+
+
+def test_0124_rk9_with_no_value_becomes_one() -> None:
+    _rk9(current=None, history=[])
+    assert _sync124.record_rk9(RoadmapKpi) == ["RK9"]
+    assert RoadmapKpi.objects.get(code="RK9").current == 1
+
+
+def test_0124_rk9_at_one_or_more_is_left_untouched() -> None:
+    from datetime import date
+
+    _rk9(current=1.0, measured_at=date(2026, 12, 1), source="قياس سابق")
+    assert _sync124.record_rk9(RoadmapKpi) == []
+    kpi = RoadmapKpi.objects.get(code="RK9")
+    assert (kpi.current, kpi.measured_at, kpi.source) == (1.0, date(2026, 12, 1), "قياس سابق")
+    assert kpi.history == [{"d": "2026-12-01", "v": 0}]
+
+
+def test_0124_rk9_source_at_the_limit_keeps_the_reference_within_255() -> None:
+    _rk9(source="س" * 250)
+    _sync124.record_rk9(RoadmapKpi)
+    source = RoadmapKpi.objects.get(code="RK9").source
+    assert f"({_sync124.RK9_SOURCE})" in source and len(source) <= 255
+
+
+def test_0124_does_not_touch_other_items_kpis_or_fields() -> None:
+    from datetime import date
+
+    _item112("REP-20", status="doing", progress=90, end_date=None, pr="#1580")
+    _item112("REP-19", status="doing", progress=40, end_date=None, pr="#1595")
+    _rk9(current=0.0)
+    RoadmapKpi.objects.create(
+        code="RK7",
+        lane="ops",
+        name="مؤشّر آخر",
+        baseline=6.0,
+        current=6.0,
+        direction="down",
+        source="s",
+        measured_at=date(2026, 12, 1),
+        history=[],
+    )
+    _sync124.forwards(_Apps124, None)
+    other = RoadmapItem.objects.get(code="REP-19")
+    assert (other.status, other.progress, other.note, other.pr) == ("doing", 40, "قديمة", "#1595")
+    rk7 = RoadmapKpi.objects.get(code="RK7")
+    assert (rk7.current, rk7.measured_at, rk7.source, rk7.history) == (
+        6.0,
+        date(2026, 12, 1),
+        "s",
+        [],
+    )
+
+
+def test_0124_missing_rep20_does_not_block_rk9_and_empty_database_is_a_noop() -> None:
+    _sync124.forwards(_Apps124, None)
+    assert RoadmapItem.objects.count() == 0 and RoadmapKpi.objects.count() == 0
+    assert _sync124.close_rep20(RoadmapItem) == []
+    assert _sync124.record_rk9(RoadmapKpi) == []
+    _rk9(current=0.0)
+    _sync124.forwards(_Apps124, None)
+    assert not RoadmapItem.objects.filter(code="REP-20").exists()
+    assert RoadmapKpi.objects.get(code="RK9").current == 1
+
+
+def test_0124_spec_codes_texts_and_dependency_on_0123() -> None:
+    from datetime import date
+
+    assert _sync124.REP20 == "REP-20" and _sync124.REP20_PR == "#1629"
+    assert _sync124.STAMP == "[2026-12-08]"
+    assert _sync124.REP20_TEXT.startswith("يُغلق بأمر المالك 2026-12-08:")
+    assert _sync124.REP20_TEXT.endswith("لم يُجرَّب:** تراجع فعلي على الإنتاج.")
+    assert _sync124.RK9 == "RK9" and _sync124.RK9_VALUE == 1
+    assert _sync124.RK9_DATE == date(2026, 12, 8)
+    assert _sync124.Migration.dependencies == [("roadmap", "0123_sync_rep13_rep15_2026_12_07")]
