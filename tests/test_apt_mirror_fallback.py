@@ -1,0 +1,161 @@
+"""حارسُ الخادم البديل لـapt في الإجراء apt-resilient — W-20261208-006.
+
+حين يتعطّل الخادمُ الإقليميّ (us-west-2.ec2.archive.ubuntu.com) تنتهي مهلُ التثبيت، لأنّ كلّ المحاولات على الخادم نفسه.
+يحوّل mirror_fallback.sh مصادرَ archive.ubuntu.com إلى قائمة mirror+file: الخادمُ الحاليّ أولًا ثم archive.ubuntu.com،
+مع بقاء security.ubuntu.com. يشغّل الاختبارُ السكربتَ على ملفاتِ مصادرَ نموذجيّةٍ بالصيغتين، ويتحقّق من الترتيب والاحتفاظ
+بالجيب الأمنيّ والتشغيلِ المتكرّر، ومن أنّ الإجراءَ ما زال يكتب إعدادَ Retries والمهلة، وأنّ المنطقَ لا يتكرّر في مسارات العمل.
+"""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+import yaml
+
+_ROOT = Path(__file__).resolve().parent.parent
+_ACTION_DIR = _ROOT / ".github" / "actions" / "apt-resilient"
+_SCRIPT = _ACTION_DIR / "mirror_fallback.sh"
+_BASH = shutil.which("bash")
+_ARCHIVE = "http://archive.ubuntu.com/ubuntu/"
+_REGIONAL = "http://us-west-2.ec2.archive.ubuntu.com/ubuntu/"
+
+# صيغةُ deb822 كما في ubuntu.sources على noble وما بعده
+_DEB822 = f"""\
+Types: deb
+URIs: {_REGIONAL}
+Suites: noble noble-updates noble-backports
+Components: main universe restricted multiverse
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+
+Types: deb
+URIs: http://security.ubuntu.com/ubuntu/
+Suites: noble-security
+Components: main universe restricted multiverse
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+"""
+
+# صيغةُ sources.list الكلاسيكيّة مع إصدارٍ آخر (resolute) ومرآةٍ مختلفة
+_AZURE = "http://azure.archive.ubuntu.com/ubuntu/"
+_CLASSIC = f"""\
+deb {_AZURE} resolute main restricted
+deb {_AZURE} resolute-updates main restricted
+deb http://security.ubuntu.com/ubuntu/ resolute-security main restricted
+# deb-src {_AZURE} resolute main
+"""
+
+
+def _run(list_file: Path, *sources: Path) -> subprocess.CompletedProcess[str]:
+    assert _BASH is not None
+    return subprocess.run(
+        [_BASH, str(_SCRIPT), str(list_file), *map(str, sources)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+needs_bash = pytest.mark.skipif(
+    _BASH is None or sys.platform == "win32",
+    reason="يحتاج bash على Linux (يعمل على runners Ubuntu)",
+)
+
+
+@needs_bash
+@pytest.mark.parametrize(
+    ("content", "current"),
+    [(_DEB822, _REGIONAL), (_CLASSIC, _AZURE)],
+    ids=["deb822", "sources.list"],
+)
+def test_current_host_is_first_and_archive_is_the_fallback(
+    tmp_path: Path, content: str, current: str
+) -> None:
+    src = tmp_path / "ubuntu.sources"
+    src.write_text(content, encoding="utf-8")
+    list_file = tmp_path / "ci-mirrors.list"
+
+    result = _run(list_file, src)
+
+    assert result.returncode == 0, result.stderr
+    mirrors = list_file.read_text(encoding="utf-8").splitlines()
+    assert mirrors[0] == current, "الخادمُ الحاليّ يجب أن يُجرَّب أوّلًا"
+    assert mirrors[1] == _ARCHIVE, "archive.ubuntu.com احتياطيٌّ بعد الحاليّ"
+    assert len(mirrors) == 2, mirrors
+
+
+@needs_bash
+@pytest.mark.parametrize(
+    ("content", "release"),
+    [(_DEB822, "noble"), (_CLASSIC, "resolute")],
+    ids=["deb822-noble", "classic-resolute"],
+)
+def test_sources_point_to_the_mirror_list_and_keep_security_and_releases(
+    tmp_path: Path, content: str, release: str
+) -> None:
+    src = tmp_path / "sources"
+    src.write_text(content, encoding="utf-8")
+    list_file = tmp_path / "ci-mirrors.list"
+
+    assert _run(list_file, src).returncode == 0
+    rewritten = src.read_text(encoding="utf-8")
+
+    assert f"mirror+file:{list_file}" in rewritten
+    assert "archive.ubuntu.com" not in rewritten, "لا يبقى مضيفُ أرشيفٍ مباشرٌ في المصادر"
+    assert "http://security.ubuntu.com/ubuntu/" in rewritten, "جيبُ الأمن لا يُمسّ"
+    assert release in rewritten, "اسمُ الإصدار لا يُكتب ولا يُحذف"
+
+
+@needs_bash
+def test_rerunning_is_a_no_op(tmp_path: Path) -> None:
+    src = tmp_path / "ubuntu.sources"
+    src.write_text(_DEB822, encoding="utf-8")
+    list_file = tmp_path / "ci-mirrors.list"
+
+    assert _run(list_file, src).returncode == 0
+    first_sources = src.read_text(encoding="utf-8")
+    first_list = list_file.read_text(encoding="utf-8")
+
+    assert _run(list_file, src).returncode == 0
+    assert src.read_text(encoding="utf-8") == first_sources
+    assert list_file.read_text(encoding="utf-8") == first_list
+
+
+@needs_bash
+def test_missing_files_and_security_only_sources_change_nothing(tmp_path: Path) -> None:
+    security_only = tmp_path / "security.sources"
+    security_only.write_text(
+        "Types: deb\nURIs: http://security.ubuntu.com/ubuntu/\nSuites: noble-security\n",
+        encoding="utf-8",
+    )
+    list_file = tmp_path / "ci-mirrors.list"
+
+    result = _run(list_file, tmp_path / "absent.list", security_only)
+
+    assert result.returncode == 0, result.stderr
+    assert not list_file.exists(), "لا قائمةَ مرايا بلا مصدرِ أرشيفٍ"
+    assert "security.ubuntu.com" in security_only.read_text(encoding="utf-8")
+
+
+def test_action_keeps_retries_and_timeout_and_calls_the_script() -> None:
+    doc = yaml.safe_load((_ACTION_DIR / "action.yml").read_text(encoding="utf-8"))
+    steps = doc["runs"]["steps"]
+    conf = steps[0]["run"]
+    assert "Acquire::Retries" in conf and "Acquire::http::Timeout" in conf
+    assert "Acquire::https::Timeout" in conf and "DPkg::Lock::Timeout" in conf
+
+    mirror_steps = [s for s in steps if "mirror_fallback.sh" in s.get("run", "")]
+    assert len(mirror_steps) == 1, "خطوةُ مرايا واحدةٌ في الإجراء"
+    assert "github.action_path" in mirror_steps[0]["run"]
+    assert "/etc/apt/ci-mirrors.list" in mirror_steps[0]["run"]
+    assert steps.index(mirror_steps[0]) > 0, "بعد كتابةِ إعداد apt"
+
+
+def test_the_mirror_logic_lives_only_in_the_action() -> None:
+    """منطقُ الخادم البديل في الإجراء وحده، ولا يتكرّر في ملفات مسارات العمل."""
+    for path in (_ROOT / ".github" / "workflows").glob("*.yml"):
+        text = path.read_text(encoding="utf-8")
+        assert "mirror+file" not in text, path.name
+        assert "archive.ubuntu.com" not in text, path.name

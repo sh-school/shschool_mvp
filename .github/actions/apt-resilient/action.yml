@@ -3,6 +3,7 @@ description: >-
   W-20261022-024: يكتب إعدادَ apt يعيد المحاولةَ (3) ويقطع الاتصالَ الواقفَ بعد 20 ثانيةً. سببُ وجوده: مرآةُ azure.archive.ubuntu.com
   تبطؤ على بعض الـrunners (35 كيلوبايت/ث مقابل 4600) فتأكل مهلةَ الوظيفة (20 دقيقة) قبل الاختبارات. يغطّي كلَّ استدعاءِ apt لاحقٍ في الوظيفة
   ومنه ما يشغّله `playwright install --with-deps`.
+  W-20261208-006: ويحوّل مرايا archive.ubuntu.com إلى قائمة mirror+file (الخادم الحالي أولًا ثم archive.ubuntu.com) عبر mirror_fallback.sh.
 runs:
   using: composite
   steps:
@@ -11,3 +12,10 @@ runs:
       run: |
         printf '%s\n' 'Acquire::Retries "3";' 'Acquire::http::Timeout "20";' 'Acquire::https::Timeout "20";' 'DPkg::Lock::Timeout "300";' |
           sudo tee /etc/apt/apt.conf.d/99ci-resilient > /dev/null
+    # W-20261208-006: حين يتعطّل الخادمُ الإقليميّ يتحوّل apt إلى archive.ubuntu.com عبر قائمة mirror+file.
+    # security.ubuntu.com لا يُمسّ. الملفاتُ الناقصة تُتخطّى، فيعمل مع أيّ إصدارٍ بصيغتي deb822 وsources.list.
+    - name: مرايا apt احتياطية
+      shell: bash
+      run: |
+        sudo bash "${{ github.action_path }}/mirror_fallback.sh" /etc/apt/ci-mirrors.list \
+          /etc/apt/sources.list /etc/apt/sources.list.d/*
