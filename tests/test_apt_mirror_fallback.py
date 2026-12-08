@@ -148,7 +148,10 @@ def test_action_keeps_retries_and_timeout_and_calls_the_script() -> None:
 
     mirror_steps = [s for s in steps if "mirror_fallback.sh" in s.get("run", "")]
     assert len(mirror_steps) == 1, "خطوةُ مرايا واحدةٌ في الإجراء"
-    assert "github.action_path" in mirror_steps[0]["run"]
+    # المسار عبر متغيّر بيئة لا تضميناً ${{ }} في run (حقن الشيفرة في CodeQL)
+    assert "${{" not in mirror_steps[0]["run"]
+    assert "github.action_path" in mirror_steps[0]["env"]["ACTION_PATH"]
+    assert "${ACTION_PATH}/mirror_fallback.sh" in mirror_steps[0]["run"]
     assert "/etc/apt/ci-mirrors.list" in mirror_steps[0]["run"]
     assert steps.index(mirror_steps[0]) > 0, "بعد كتابةِ إعداد apt"
 

@@ -16,6 +16,9 @@ runs:
     # security.ubuntu.com لا يُمسّ. الملفاتُ الناقصة تُتخطّى، فيعمل مع أيّ إصدارٍ بصيغتي deb822 وsources.list.
     - name: مرايا apt احتياطية
       shell: bash
+      # مسارُ الإجراء عبر متغيّر بيئة لا تضمينًا في السكربت (CodeQL: حقن الشيفرة)
+      env:
+        ACTION_PATH: ${{ github.action_path }}
       run: |
-        sudo bash "${{ github.action_path }}/mirror_fallback.sh" /etc/apt/ci-mirrors.list \
+        sudo bash "${ACTION_PATH}/mirror_fallback.sh" /etc/apt/ci-mirrors.list \
           /etc/apt/sources.list /etc/apt/sources.list.d/*
