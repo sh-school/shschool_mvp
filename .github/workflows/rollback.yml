@@ -15,12 +15,20 @@ name: Rollback — التراجعُ إلى commit سابق
 #
 #   ١. `revert-pr` (الافتراضيّ): إيداعٌ جديدٌ فوق `main` شجرتُه شجرةُ الهدف
 #      حرفيّاً (`git commit-tree`) — لا `git revert` لكلّ إيداعٍ على حدة، فذاك
-#      يتعثّر بإيداعات الدمج ويحتاج `-m 1` — ثمّ طلبُ دمجٍ يمرّ على البوّابات
-#      كأيّ طلب. دمجُه يدفع Railway إلى نشر شجرة الهدف، والكناري في
-#      `deploy-railway.yml` يُثبت أنّ الإيداعَ الجديد صار حيّاً.
+#      يتعثّر بإيداعات الدمج ويحتاج `-m 1` — يُدفع على فرعٍ، ويكتب ملخّصُ التشغيل
+#      رابطَ فتح الطلب ونصَّه؛ ويفتحه إنسانٌ (إعدادُ المستودع يمنع Actions من إنشاء
+#      الطلبات) فيمرّ على البوّابات كأيّ طلب. دمجُه يدفع Railway إلى نشر شجرة الهدف،
+#      والكناري في `deploy-railway.yml` يُثبت أنّ الإيداعَ الجديد صار حيّاً.
 #
 #   ٢. `verify_only`: بعد الدمج (أو بعد تراجعٍ يدويّ من لوحة Railway) — يقارن
 #      `commit` الذي يخدمه `/health/` بالـSHA المطلوب، ويفشل بصوتٍ عالٍ إن خالفه.
+#
+#   ٣. `base_branch`: `main` افتراضاً، أو `drill/*` وحده لتمرينٍ كاملٍ على فرعٍ
+#      تجريبيّ بلا أثرٍ على الإنتاج؛ عنوانُ تشغيله يبدأ بـ«تمرين» فلا تعدّه لوحةُ
+#      «إيقاع النشر» تراجعاً، ومجموعةُ تزامنه منفصلةٌ عن طابور النشر.
+#
+# والمدخلاتُ لا تُكتب داخل `run:` أبداً بل تُمرَّر عبر `env:` (حقنُ الأوامر) — يحرس ذلك
+# `tests/test_ci_gates_are_honest.py`.
 #
 # والطريقُ اليدويّ حين يكون GitHub نفسُه هو العطب:
 #   Railway → Project → web → Deployments → النشرُ السابق السليم → ⋯ → Rollback
@@ -40,53 +48,78 @@ on:
         type: string
         default: "تراجعٌ يدويّ"
       verify_only:
-        description: "لا تُنشئ طلبَ دمج — تحقّق فقط أنّ الإنتاج يخدم commit_sha"
+        description: "لا تُنشئ فرعَ تراجع — تحقّق فقط أنّ الإنتاج يخدم commit_sha"
         required: false
         type: boolean
         default: false
+      base_branch:
+        description: "الفرعُ الأساس: main (الافتراضيّ) أو drill/* وحده لتمرينٍ بلا أثرٍ على الإنتاج"
+        required: false
+        type: string
+        default: main
 
+# العنوانُ يبدأ بـ«تمرين» حين الأساسُ ليس main فتستثنيه لوحةُ «إيقاع النشر» من عدّ التراجعات.
+run-name: ${{ (inputs.base_branch || 'main') != 'main' && 'تمرين' || (inputs.verify_only && 'تحقّق' || 'تراجع') }} ${{ inputs.commit_sha }}
+
+# التمرينُ لا يحجز طابورَ النشر.
 concurrency:
-  group: railway-deploy
+  group: ${{ (inputs.base_branch || 'main') == 'main' && 'railway-deploy' || 'rollback-drill' }}
   cancel-in-progress: false
 
+# الدفعُ إلى الفرع وحده؛ فتحُ الطلب يدويٌّ من رابطٍ في الملخّص.
 permissions:
   contents: write
-  pull-requests: write
 
 env:
   PRODUCTION_URL: ${{ secrets.PRODUCTION_URL || 'https://shschoolmvp-production.up.railway.app' }}
 
 jobs:
   # ══════════════════════════════════════════════════════
-  #  1. طلبُ دمجٍ يُعيد شجرةَ main إلى شجرة الهدف
+  #  1. فرعٌ يُعيد شجرةَ الأساس إلى شجرة الهدف + رابطُ فتح الطلب
   # ══════════════════════════════════════════════════════
   revert-pr:
-    name: طلبُ دمجِ التراجع إلى ${{ inputs.commit_sha }}
+    name: فرعُ التراجع إلى ${{ inputs.commit_sha }}
     if: ${{ !inputs.verify_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
     steps:
+      # أوّلُ خطوة: لا checkout ولا دفعَ قبل التحقّق من الفرع الأساس.
+      - name: التحقّق من الفرع الأساس
+        env:
+          BASE_BRANCH: ${{ inputs.base_branch || 'main' }}
+        run: |
+          set -euo pipefail
+          if [ "$BASE_BRANCH" != "main" ] && ! [[ "$BASE_BRANCH" =~ ^drill/[A-Za-z0-9._-]+$ ]]; then
+            echo "::error::الفرعُ الأساس يجب أن يكون main أو drill/<اسم> وحده"
+            exit 1
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: main
+          ref: ${{ inputs.base_branch || 'main' }}
           fetch-depth: 0 # التاريخُ كاملاً — الهدفُ قد يكون قديماً
 
       - name: التحقّق من الهدف
         id: target
+        env:
+          COMMIT_SHA: ${{ inputs.commit_sha }}
+          REASON: ${{ inputs.reason }}
+          BASE_BRANCH: ${{ inputs.base_branch || 'main' }}
+          ACTOR: ${{ github.actor }}
         run: |
           set -euo pipefail
-          TARGET="$(git rev-parse --verify --quiet '${{ inputs.commit_sha }}^{commit}' || true)"
+          TARGET="$(git rev-parse --verify --quiet "${COMMIT_SHA}^{commit}" || true)"
           if [ -z "$TARGET" ]; then
-            echo "::error::لا commit بهذا الـSHA في المستودع: ${{ inputs.commit_sha }}"
+            echo "::error::لا commit بهذا الـSHA في المستودع: $COMMIT_SHA"
             exit 1
           fi
-          if ! git merge-base --is-ancestor "$TARGET" origin/main; then
-            echo "::error::$TARGET ليس سلفاً لـmain — التراجعُ يكون إلى ما كان على main يوماً"
+          if ! git merge-base --is-ancestor "$TARGET" "origin/$BASE_BRANCH"; then
+            echo "::error::$TARGET ليس سلفاً لـ$BASE_BRANCH — التراجعُ يكون إلى ما كان على الفرع الأساس يوماً"
             exit 1
           fi
-          if [ "$(git rev-parse "$TARGET^{tree}")" = "$(git rev-parse 'origin/main^{tree}')" ]; then
-            echo "::error::شجرةُ main هي شجرةُ الهدف أصلاً — لا شيءَ يُتراجَع عنه"
+          if [ "$(git rev-parse "$TARGET^{tree}")" = "$(git rev-parse "origin/${BASE_BRANCH}^{tree}")" ]; then
+            echo "::error::شجرةُ $BASE_BRANCH هي شجرةُ الهدف أصلاً — لا شيءَ يُتراجَع عنه"
             exit 1
           fi
           echo "sha=$TARGET" >> "$GITHUB_OUTPUT"
@@ -95,12 +128,13 @@ jobs:
             echo "## التراجع"
             echo "| البند | القيمة |"
             echo "|-------|--------|"
+            echo "| الفرع الأساس | \`$BASE_BRANCH\` |"
             echo "| الهدف | \`$TARGET\` |"
             echo "| رسالتُه | $(git log --format=%s -1 "$TARGET") |"
             echo "| تاريخُه | $(git log --format=%ci -1 "$TARGET") |"
-            echo "| ما يُلغى | $(git rev-list --count "$TARGET..origin/main") إيداعاً على main بعده |"
-            echo "| السبب | ${{ inputs.reason }} |"
-            echo "| طلبه | ${{ github.actor }} |"
+            echo "| ما يُلغى | $(git rev-list --count "$TARGET..origin/$BASE_BRANCH") إيداعاً بعده |"
+            echo "| السبب | $REASON |"
+            echo "| طلبه | $ACTOR |"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: إيداعٌ شجرتُه شجرةُ الهدف، على فرعٍ جديد
@@ -109,36 +143,52 @@ jobs:
           TARGET: ${{ steps.target.outputs.sha }}
           SHORT: ${{ steps.target.outputs.short }}
           REASON: ${{ inputs.reason }}
+          BASE_BRANCH: ${{ inputs.base_branch || 'main' }}
+          RUN_ID: ${{ github.run_id }}
         run: |
           set -euo pipefail
-          BRANCH="rollback/${SHORT}-${{ github.run_id }}"
+          # فرعُ التمرين يبدأ بـdrill/ ليُنظَّف بحذف فروع drill/ وحدها.
+          if [ "$BASE_BRANCH" = "main" ]; then
+            BRANCH="rollback/${SHORT}-${RUN_ID}"
+          else
+            BRANCH="drill/rollback-${SHORT}-${RUN_ID}"
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          NEW=$(git commit-tree "$TARGET^{tree}" -p origin/main \
+          NEW=$(git commit-tree "$TARGET^{tree}" -p "origin/$BASE_BRANCH" \
             -m "revert: التراجعُ إلى ${SHORT} — ${REASON}" \
-            -m "شجرةُ هذا الإيداع هي شجرةُ ${TARGET} حرفيّاً؛ ما بعده على main يُلغى أثرُه دون حذف تاريخه." \
+            -m "شجرةُ هذا الإيداع هي شجرةُ ${TARGET} حرفيّاً؛ ما بعده على الفرع الأساس يُلغى أثرُه دون حذف تاريخه." \
             -m "Rollback-Target: ${TARGET}")
           git branch "$BRANCH" "$NEW"
           git push origin "$BRANCH"
           echo "name=$BRANCH" >> "$GITHUB_OUTPUT"
           echo "commit=$NEW" >> "$GITHUB_OUTPUT"
 
-      - name: فتحُ طلب الدمج
+      # لا إنشاءَ للطلب هنا: يكتب الملخّصُ رابطَ فتحه ونصَّه، ويفتحه إنسانٌ فتبدأ الفحوصُ عليه.
+      - name: رابطُ فتح طلب الدمج في الملخّص
         env:
-          GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ steps.branch.outputs.name }}
           TARGET: ${{ steps.target.outputs.sha }}
           SHORT: ${{ steps.target.outputs.short }}
           REASON: ${{ inputs.reason }}
+          BASE_BRANCH: ${{ inputs.base_branch || 'main' }}
+          ACTOR: ${{ github.actor }}
+          SERVER_URL: ${{ github.server_url }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
         run: |
           set -euo pipefail
+          TITLE="revert: التراجعُ إلى ${SHORT} — ${REASON}"
+          export TITLE
+          ENCODED=$(python3 -c 'import os, urllib.parse; print(urllib.parse.quote(os.environ["TITLE"], safe=""))')
+          LINK="${SERVER_URL}/${REPOSITORY}/compare/${BASE_BRANCH}...${BRANCH}?expand=1&title=${ENCODED}"
           BODY=$(cat <<EOF
           ## تراجعٌ إلى \`${SHORT}\`
 
           **السبب:** ${REASON}
-          **طلبه:** @${{ github.actor }} — [التشغيل](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
+          **طلبه:** @${ACTOR} — [التشغيل](${SERVER_URL}/${REPOSITORY}/actions/runs/${RUN_ID})
 
-          هذا الإيداعُ يُعيد شجرةَ \`main\` إلى شجرة \`${TARGET}\` حرفيّاً (\`git commit-tree\`)،
+          هذا الإيداعُ يُعيد شجرةَ \`${BASE_BRANCH}\` إلى شجرة \`${TARGET}\` حرفيّاً (\`git commit-tree\`)،
           فيُلغي أثرَ كلّ ما دُمج بعده دون حذف تاريخه.
 
           ### ما بعد الدمج
@@ -147,28 +197,33 @@ jobs:
           - **الهجرات لا تُتراجَع تلقائيّاً**: إن كان بين الهدف وmain هجرةٌ حذفت عموداً أو جدولاً فالبياناتُ ذهبت،
             وإن أضافت عموداً فيبقى العمودُ بلا شيفرةٍ تقرؤه — راجع \`git diff ${SHORT}..main -- '*/migrations/*'\` قبل الدمج.
 
-          ### إن لم تبدأ الفحوصُ على هذا الطلب
-          طلبٌ يفتحه \`GITHUB_TOKEN\` لا يُطلق سيرَ عملٍ آخر (قاعدةُ GitHub). أغلقه وأعد فتحه
-          (\`gh pr close\` ثمّ \`gh pr reopen\`) أو ادفع إيداعاً فارغاً على الفرع — فتبدأ البوّابات.
-
           ### إن كان GitHub نفسُه هو العطب
           Railway → web → Deployments → النشرُ السابق السليم → Rollback (والعامل \`worker\` كذلك إن لزم).
           EOF
           )
-          URL=$(gh pr create \
-            --base main \
-            --head "$BRANCH" \
-            --title "revert: التراجعُ إلى ${SHORT} — ${REASON}" \
-            --body "$BODY" \
-            --label rollback 2>/dev/null \
-            || gh pr create --base main --head "$BRANCH" \
-                 --title "revert: التراجعُ إلى ${SHORT} — ${REASON}" --body "$BODY")
-          echo "طلبُ الدمج: $URL"
+          echo "فرعُ التراجع: $BRANCH"
           {
+            echo "## افتح طلب الدمج"
             echo ""
-            echo "طلبُ الدمج: $URL"
+            if [ "$BASE_BRANCH" != "main" ]; then
+              echo "**تمرين على \`$BASE_BRANCH\`: لا تفتح طلباً ولا تدمج شيئاً في main.** نظّف بحذف فروع drill/ بعد التمرين."
+              echo ""
+            fi
+            echo "[افتح الطلب من هنا]($LINK)"
             echo ""
-            echo "**التراجعُ لا يقع قبل دمجه.** بعد الدمج يُثبت كناري \`deploy-railway.yml\` أنّه صار حيّاً."
+            echo "العنوان:"
+            echo ""
+            echo '````text'
+            echo "$TITLE"
+            echo '````'
+            echo ""
+            echo "النصّ:"
+            echo ""
+            echo '````markdown'
+            echo "$BODY"
+            echo '````'
+            echo ""
+            echo "**التراجعُ لا يقع قبل أن تفتح الطلب من الرابط وتدمجه.** بعد الدمج يُثبت كناري \`deploy-railway.yml\` أنّه صار حيّاً."
           } >> "$GITHUB_STEP_SUMMARY"
 
   # ══════════════════════════════════════════════════════
@@ -182,9 +237,11 @@ jobs:
 
     steps:
       - name: مقارنةُ commit من /health/ بالهدف
+        env:
+          COMMIT_SHA: ${{ inputs.commit_sha }}
         run: |
           set -uo pipefail
-          WANT="$(echo '${{ inputs.commit_sha }}' | cut -c1-7)"
+          WANT="$(echo "$COMMIT_SHA" | cut -c1-7)"
           echo "الهدف: $WANT — على $PRODUCTION_URL/health/"
           SERVED=""; HTTP_CODE="000"
           # ١٨ محاولة × (١٥ث + ٢٥ث) ≈ ١٢ دقيقة — زمنُ بناءٍ ونشرٍ على Railway.

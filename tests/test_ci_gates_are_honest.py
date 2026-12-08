@@ -227,8 +227,41 @@ def test_no_dead_webhook_rollback():
         for step in job.get("steps") or []
     )
     assert "RAILWAY_DEPLOY_WEBHOOK" not in runs
-    assert "commit-tree" in runs and "gh pr create" in runs
+    # Actions لا تُنشئ الطلبات في هذا المستودع: رابطُ المقارنة في الملخّص بدل gh pr create.
+    assert "commit-tree" in runs and "compare/" in runs
+    assert "gh pr create" not in runs
     assert "/health/" in runs
+
+
+#: مدخلٌ يُكتب مباشرةً في نصّ خطوة — حقنُ أوامر؛ يُمرَّر عبر env: ويُقرأ مقتبساً.
+INPUT_IN_RUN_RE = re.compile(r"\$\{\{\s*(github\.event\.inputs|inputs)\.")
+
+
+def test_no_workflow_inputs_inside_run_lines():
+    hits = []
+    for file, doc in _workflows().items():
+        for job_id, job in (doc.get("jobs") or {}).items():
+            for step in job.get("steps") or []:
+                for line in _run_lines(step):
+                    if INPUT_IN_RUN_RE.search(line):
+                        hits.append(f"{file}:{job_id}:{step.get('name', '?')}: {line.strip()}")
+    assert not hits, "مدخلٌ داخل run: — انقله إلى env:\n  " + "\n  ".join(hits)
+
+
+def test_rollback_drill_base_branch_is_validated_first():
+    doc = yaml.safe_load(pathlib.Path(WORKFLOWS / "rollback.yml").read_text(encoding="utf-8"))
+    trigger = doc.get("on") or doc.get(True)
+    base = trigger["workflow_dispatch"]["inputs"]["base_branch"]
+    assert base["default"] == "main"
+    steps = doc["jobs"]["revert-pr"]["steps"]
+    check = next(i for i, s in enumerate(steps) if "^drill/" in (s.get("run") or ""))
+    risky = [
+        i
+        for i, s in enumerate(steps)
+        if "checkout" in (s.get("uses") or "") or "git push" in (s.get("run") or "")
+    ]
+    assert risky and check < min(risky)
+    assert "pull-requests" not in (doc.get("permissions") or {})
 
 
 def _sets_pipefail(script: str) -> bool:

@@ -34,6 +34,12 @@ def reduce_deploys(payload: Any) -> dict[str, Any] | None:
     return {"stamps": stamps}
 
 
+def _is_drill(run: dict[str, Any]) -> bool:
+    """تشغيلُ «تمرين» (فرعٌ تجريبيّ drill/*) لا يمسّ الإنتاج فلا يُعدّ تراجعًا."""
+    title = run.get("display_title")
+    return isinstance(title, str) and title.lstrip().startswith("تمرين")
+
+
 def reduce_rollbacks(payload: Any) -> dict[str, Any] | None:
     runs = payload.get("workflow_runs") if isinstance(payload, dict) else None
     if not isinstance(runs, list):
@@ -43,7 +49,7 @@ def reduce_rollbacks(payload: Any) -> dict[str, Any] | None:
         for t in (
             github.epoch(r.get("created_at"))
             for r in runs
-            if isinstance(r, dict) and r.get("conclusion") == "success"
+            if isinstance(r, dict) and r.get("conclusion") == "success" and not _is_drill(r)
         )
         if t
     ]

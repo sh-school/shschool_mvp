@@ -174,6 +174,29 @@ def test_delivery_summaries_keep_only_timestamps():
     assert delivery.reduce_deploys({"x": 1}) is None and delivery.reduce_rollbacks([]) is None
 
 
+def test_delivery_rollbacks_skip_drill_runs():
+    """التمرين لا يُعدّ تراجعًا؛ «تراجع» و«تحقّق» وبلا عنوان يُعدّ."""
+    runs = delivery.reduce_rollbacks(
+        {
+            "workflow_runs": [
+                {
+                    "created_at": _iso(DAY),
+                    "conclusion": "success",
+                    "display_title": "تمرين abc1234",
+                },
+                {
+                    "created_at": _iso(DAY),
+                    "conclusion": "success",
+                    "display_title": "تراجع abc1234",
+                },
+                {"created_at": _iso(DAY), "conclusion": "success", "display_title": "تحقّق abc1234"},
+                {"created_at": _iso(DAY), "conclusion": "success"},
+            ]
+        }
+    )
+    assert len(runs["stamps"]) == 3
+
+
 def test_delivery_levels():
     assert delivery.levels(1, 0) == [contract.OK, contract.OK]
     assert delivery.levels(8, 0)[0] == contract.WARN
