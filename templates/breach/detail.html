@@ -187,6 +187,69 @@
     </ul>
   {% endif %}{% endsection_card %}
 
+  {% if breach.status == "resolved" %}
+  {% section_card "ملحق التقييم بعد الإغلاق" meta=addenda|length icon="reports" empty="لا ملحقَ بعد" %}{% if addenda %}
+    {% for a in addenda %}
+    <ul class="plain-list">
+      <li class="plain-list__row">
+        <span class="plain-list__title">الموقِّع</span>
+        <span class="num">{{ a.who }} · {{ a.at|date:"Y/m/d H:i" }}</span>
+      </li>
+      <li class="plain-list__row">
+        <span class="plain-list__title">قرار إشعار NCSA</span>
+        <span>{% if a.ncsa_notified %}أُشعرت الجهة{% else %}لم تُشعَر{% endif %} — {{ a.ncsa_reason|linebreaksbr }}</span>
+      </li>
+      <li class="plain-list__row">
+        <span class="plain-list__title">قرار إخطار الأفراد (م.14)</span>
+        <span>{% if a.individuals_required %}يلزم{% else %}لا يلزم{% endif %} — {{ a.individuals_reason|linebreaksbr }}</span>
+      </li>
+      {% if a.affected_count_corrected != None %}
+      <li class="plain-list__row">
+        <span class="plain-list__title">عدد المتأثّرين</span>
+        <span class="num">{{ breach.affected_count }} (الأصل) ← {{ a.affected_count_corrected }} (مصحَّح بالملحق)</span>
+      </li>
+      {% endif %}
+      {% if a.containment_update %}
+      <li class="plain-list__row">
+        <span class="plain-list__title">تحديث الاحتواء</span>
+        <span>{{ a.containment_update|linebreaksbr }}</span>
+      </li>
+      {% endif %}
+    </ul>
+    {% endfor %}
+  {% endif %}
+    <form method="post" action="{% url 'breach:addendum' breach.pk %}" class="form-stack">{% csrf_token %}
+      <fieldset class="form-group">
+        <legend>قرار إشعار NCSA</legend>
+        <label><input type="radio" name="ncsa_notified" value="1" required> أُشعرت الجهة</label>
+        <label><input type="radio" name="ncsa_notified" value="0"> لم تُشعَر</label>
+      </fieldset>
+      <div class="form-group">
+        <label class="form-label" for="addNcsaReason">سبب القرار (20 حرفاً فأكثر)</label>
+        <textarea name="ncsa_reason" id="addNcsaReason" rows="2" maxlength="2000" class="form-control resize-y" required></textarea>
+      </div>
+      <fieldset class="form-group">
+        <legend>قرار إخطار الأفراد (م.14)</legend>
+        <label><input type="radio" name="individuals_required" value="1" required> يلزم</label>
+        <label><input type="radio" name="individuals_required" value="0"> لا يلزم</label>
+      </fieldset>
+      <div class="form-group">
+        <label class="form-label" for="addIndReason">سبب القرار (20 حرفاً فأكثر)</label>
+        <textarea name="individuals_reason" id="addIndReason" rows="2" maxlength="2000" class="form-control resize-y" required></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="addAffected">عدد المتأثّرين المصحَّح (اختياري)</label>
+        <input type="number" name="affected_count" id="addAffected" min="0" class="form-control" inputmode="numeric">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="addContainment">تحديث الاحتواء (اختياري)</label>
+        <textarea name="containment_update" id="addContainment" rows="2" maxlength="2000" class="form-control resize-y"></textarea>
+      </div>
+      <div class="form-actions"><button type="submit" class="btn-secondary">إضافة الملحق</button></div>
+    </form>
+  {% endsection_card %}
+  {% endif %}
+
   {% section_card "تغيير الحالة" icon="notifications" %}
     {% if breach.status == "resolved" %}
       {% callout "success" show=True %}أُغلق هذا الخرق ولا إجراءَ متبقّياً.{% endcallout %}

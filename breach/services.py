@@ -397,6 +397,69 @@ def assess_individuals(
     return locked
 
 
+# ── ملحق التقييم بعد إغلاق الخرق ─────────────────────────────────────────
+
+#: أقلُّ طولٍ للسبب بعد التشذيب، وسقفُ كلّ نصٍّ في الملحق (رفضٌ لا قصّ).
+ADDENDUM_REASON_MIN = 20
+ADDENDUM_TEXT_MAX = 2000
+
+
+def add_closed_addendum(
+    breach: BreachReport,
+    *,
+    ncsa_notified: bool,
+    ncsa_reason: str,
+    individuals_required: bool,
+    individuals_reason: str,
+    affected_count: int | None = None,
+    containment_update: str = "",
+    user,
+    request=None,
+) -> None:
+    """يضيف ملحقَ تقييمٍ على خرقٍ مغلق: قرارَ إشعار NCSA وإخطارِ الأفراد (م.14) وسببَهما.
+
+    الملحقُ صفُّ `AuditLog` ثابتٌ فيُضاف ولا يُعدَّل ولا يُحذف، ولا يمسّ أيَّ حقلٍ في الخرق.
+    التوقيعُ آليٌّ: المستخدمُ ووقتُ الخادم.
+    """
+    ncsa_reason = (ncsa_reason or "").strip()
+    individuals_reason = (individuals_reason or "").strip()
+    containment_update = (containment_update or "").strip()
+    for reason in (ncsa_reason, individuals_reason):
+        if len(reason) < ADDENDUM_REASON_MIN:
+            raise InvalidTransitionError(
+                f"سببُ القرار إلزاميٌّ ولا يقلّ عن {ADDENDUM_REASON_MIN} حرفاً."
+            )
+    if any(
+        len(t) > ADDENDUM_TEXT_MAX for t in (ncsa_reason, individuals_reason, containment_update)
+    ):
+        raise InvalidTransitionError(f"النصُّ لا يزيد على {ADDENDUM_TEXT_MAX} حرف.")
+    if affected_count is not None and affected_count < 0:
+        raise InvalidTransitionError("العددُ المصحَّح لا يقلّ عن صفر.")
+    with transaction.atomic():
+        locked = BreachReport.objects.select_for_update().get(pk=breach.pk)
+        if locked.status != "resolved":
+            raise InvalidTransitionError("الملحقُ للخرق المُغلق وحده.")
+        AuditLog.log(
+            user=user,
+            action="update",
+            model_name="other",
+            object_id=str(locked.pk),
+            object_repr="BreachReport addendum: ملحق تقييم بعد الإغلاق",
+            changes={
+                "addendum": {
+                    "ncsa_notified": bool(ncsa_notified),
+                    "ncsa_reason": ncsa_reason,
+                    "individuals_required": bool(individuals_required),
+                    "individuals_reason": individuals_reason,
+                    "affected_count_corrected": affected_count,
+                    "containment_update": containment_update,
+                }
+            },
+            school=locked.school,
+            request=request,
+        )
+
+
 def record_individuals_notified(
     breach: BreachReport, *, channel: str, user, request=None
 ) -> BreachReport:
