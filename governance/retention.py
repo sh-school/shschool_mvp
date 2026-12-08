@@ -29,7 +29,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from django.conf import settings
@@ -200,6 +200,32 @@ def _import_logs(now: datetime, cutoff: datetime) -> QuerySet[Any]:
     return ImportLog.objects.filter(started_at__lt=cutoff)
 
 
+# ── سؤال الأسبوع (PUL-01) ─────────────────────────────────────────────
+
+#: آجالٌ ثابتةٌ بقرار المالك لا من `PDPPL_DATA_RETENTION_DAYS`؛ وتُحسب من أحد أسبوع الجواب.
+PULSE_MARK_DAYS = 90
+PULSE_ANSWER_DAYS = 730
+
+
+def _pulse_cutoff_day(now: datetime, days: int) -> date:
+    moment = timezone.localtime(now) if timezone.is_aware(now) else now
+    return moment.date() - timedelta(days=days)
+
+
+def _pulse_marks(now: datetime, cutoff: datetime) -> QuerySet[Any]:
+    """البصماتُ الأسبوعيّة بعد 90 يومًا من أسبوعها — ولا مستخدمَ فيها أصلاً."""
+    from pulse.models import PulseWeeklyMark
+
+    return PulseWeeklyMark.objects.filter(week_start__lt=_pulse_cutoff_day(now, PULSE_MARK_DAYS))
+
+
+def _pulse_answers(now: datetime, cutoff: datetime) -> QuerySet[Any]:
+    """الإجاباتُ المجهولة بعد 730 يومًا من أسبوعها (محوُ الملاحظة في `pulse.services.cleanup`)."""
+    from pulse.models import PulseAnswer
+
+    return PulseAnswer.objects.filter(week_start__lt=_pulse_cutoff_day(now, PULSE_ANSWER_DAYS))
+
+
 #: القواعدُ بترتيب تنفيذها — والترتيبُ جزءٌ من الصواب (انظر الإشعارات أعلاه).
 RULES: tuple[Rule, ...] = (
     Rule("sessions.expired", "django_session", "جلساتٌ منتهية", _expired_sessions, True),
@@ -262,6 +288,8 @@ RULES: tuple[Rule, ...] = (
         _auto_infraction_notices,
     ),
     Rule("staging.import_logs", "staging_importlog", "سجلّاتُ الاستيراد", _import_logs),
+    Rule("pulse.marks", "pulse_pulseweeklymark", "بصماتُ سؤال الأسبوع", _pulse_marks),
+    Rule("pulse.answers", "pulse_pulseanswer", "إجاباتُ سؤال الأسبوع", _pulse_answers),
 )
 
 

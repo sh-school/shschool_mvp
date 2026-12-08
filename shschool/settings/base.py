@@ -63,6 +63,8 @@ INSTALLED_APPS = [
     # ✅ مركز معلومات الطلبة — ملفّ الطالب الجامع وملاحظات الجهات الخمس
     "student_info.apps.StudentInfoConfig",
     "wings.apps.WingsConfig",
+    # سؤال الأسبوع (PUL-01): أساسٌ بلا واجهة — إجاباتٌ مجهولة بلا مستخدمٍ ولا وقت
+    "pulse.apps.PulseConfig",
     # خارطة تجويد المنصّة — لمطوّر المنصّة وحدَه (أدوات المطوّر)
     "roadmap.apps.RoadmapConfig",
     "decisions_registry.apps.DecisionsRegistryConfig",
@@ -363,6 +365,11 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # دخولَ الجلسة: لا ثنائيّة، ولا axes، ولا حدَّ للمحاولات. فلا مساراتِ رموز
 # ولا مُصادِقَ رموز حتى يُبنى التطبيقُ ويُحرَس الباب (P1-1).
 API_JWT_ENABLED = config("API_JWT_ENABLED", default=False, cast=bool)
+
+# سؤال الأسبوع (PUL-01): مطفأٌ افتراضًا؛ ومفتاحُ البصمة الأسبوعيّة (HMAC) بلا قيمةٍ في المستودع —
+# فارغًا تُرفض كلُّ إجابة. القيمةُ الحقيقيّةُ من البيئة وحدها.
+PULSE_ENABLED = config("PULSE_ENABLED", default=False, cast=bool)
+PULSE_FINGERPRINT_KEY = config("PULSE_FINGERPRINT_KEY", default="")
 
 # قياسُ الأداء الميدانيّ (Q-04): العميلُ `static/js/rum.js` يُرسل LCP وINP وCLS مجمَّعةً بلا هويّةٍ إلى هذا المسار.
 # مطفأٌ ما دام `RUM_ENDPOINT` فارغاً (الأصل) — لا سكربتَ ولا طلب. يُفعَّل بعد موافقة الـDPO على الحمولة
