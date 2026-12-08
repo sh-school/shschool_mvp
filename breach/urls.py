@@ -15,5 +15,6 @@ urlpatterns = [
     path(
         "<uuid:pk>/individuals/notified/", views.individuals_notified, name="individuals_notified"
     ),
+    path("<uuid:pk>/addendum/", views.closed_addendum, name="addendum"),
     path("<uuid:pk>/pdf/", views.breach_pdf, name="pdf"),
 ]

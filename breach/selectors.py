@@ -43,6 +43,25 @@ def breach_for_school(pk, school) -> BreachReport:
     return get_object_or_404(BreachReport, pk=pk, school=school)
 
 
+def addenda_for(breach: BreachReport) -> list[dict]:
+    """كلُّ ملاحق التقييم بعد الإغلاق، الأحدثُ أوّلاً، بلا سقف، مع اسم الموقّع ووقته."""
+    rows = (
+        AuditLog.objects.filter(
+            object_id=str(breach.pk), model_name="other", changes__has_key="addendum"
+        )
+        .select_related("user")
+        .order_by("-timestamp", "-pk")
+    )
+    return [
+        {
+            **(row.changes or {}).get("addendum", {}),
+            "who": getattr(row.user, "full_name", "") or "—",
+            "at": row.timestamp,
+        }
+        for row in rows
+    ]
+
+
 def history_for(breach: BreachReport, limit: int = 15) -> list[dict]:
     """سجلُّ ما جرى على الخرق من `AuditLog`: من فعل ماذا ومتى (الأحدثُ أوّلاً)."""
     rows = (
@@ -55,6 +74,8 @@ def history_for(breach: BreachReport, limit: int = 15) -> list[dict]:
         changes = row.changes or {}
         if row.action == "create":
             what = "سُجّل الخرق"
+        elif "addendum" in changes:
+            what = "ملحق تقييم بعد الإغلاق"
         elif "individuals_status" in changes:
             what = f"إخطار الأفراد: {_INDIVIDUALS.get(changes['individuals_status'], '—')}"
             if changes.get("notified_after_deadline"):

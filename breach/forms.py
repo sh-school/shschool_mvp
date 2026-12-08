@@ -210,6 +210,51 @@ class NcsaNoticeForm(forms.Form):
         return data
 
 
+class ClosedAddendumForm(forms.Form):
+    """ملحقُ تقييمٍ على خرقٍ مغلق: قرارا الإشعار والإخطار بسببٍ مكتوب (التحقّقُ الكامل في الخدمة)."""
+
+    ncsa_notified = forms.TypedChoiceField(
+        label="قرارُ إشعار NCSA",
+        choices=[("1", "أُشعرت الجهة"), ("0", "لم تُشعَر")],
+        coerce=lambda v: v == "1",
+        widget=forms.RadioSelect(attrs={"class": "choice-list"}),
+        error_messages={"required": "اختر قرارَ إشعار NCSA."},
+    )
+    ncsa_reason = forms.CharField(
+        label="سببُ قرار الإشعار",
+        required=False,
+        widget=forms.Textarea(attrs={**_AREA, "id": "addNcsaReason", "rows": 2}),
+    )
+    individuals_required = forms.TypedChoiceField(
+        label="قرارُ إخطار الأفراد (م.14)",
+        choices=[("1", "يلزم"), ("0", "لا يلزم")],
+        coerce=lambda v: v == "1",
+        widget=forms.RadioSelect(attrs={"class": "choice-list"}),
+        error_messages={"required": "اختر قرارَ إخطار الأفراد."},
+    )
+    individuals_reason = forms.CharField(
+        label="سببُ قرار إخطار الأفراد",
+        required=False,
+        widget=forms.Textarea(attrs={**_AREA, "id": "addIndReason", "rows": 2}),
+    )
+    affected_count = forms.IntegerField(
+        label="عددُ المتأثّرين المصحَّح (اختياري)",
+        required=False,
+        min_value=0,
+        max_value=MAX_AFFECTED,
+        widget=forms.NumberInput(attrs={**_CONTROL, "id": "addAffected", "inputmode": "numeric"}),
+        error_messages={
+            "invalid": "العددُ المصحَّح رقمٌ صحيح.",
+            "min_value": "العددُ المصحَّح لا يقلّ عن صفر.",
+        },
+    )
+    containment_update = forms.CharField(
+        label="تحديثُ الاحتواء (اختياري)",
+        required=False,
+        widget=forms.Textarea(attrs={**_AREA, "id": "addContainment", "rows": 2}),
+    )
+
+
 class IndividualsNotifiedForm(forms.Form):
     """تسجيلُ إخطار الأفراد الفعليّ: القناةُ إلزاميّة (مواصفة 0104)."""
 

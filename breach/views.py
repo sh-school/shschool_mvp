@@ -5,6 +5,7 @@ breach/views.py — SchoolOS v5
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.http import HttpResponseNotAllowed
 from django.shortcuts import redirect, render
 from django.utils import timezone
 
@@ -15,12 +16,14 @@ from . import selectors
 from .forms import (
     BreachEditForm,
     BreachReportForm,
+    ClosedAddendumForm,
     IndividualsAssessmentForm,
     IndividualsNotifiedForm,
     NcsaNoticeForm,
 )
 from .services import (
     InvalidTransitionError,
+    add_closed_addendum,
     assess_individuals,
     complete_ncsa_notice,
     record_individuals_notified,
@@ -118,6 +121,7 @@ def detail(request, pk):
             "breach": breach,
             "channels": BreachReport.INDIVIDUALS_CHANNELS,
             "history": selectors.history_for(breach),
+            "addenda": selectors.addenda_for(breach),
             # اللونُ يحمل التنبيه كما في اللوحة: 12 ساعةً فأقلّ كهرمانيّ.
             "remaining_tone": "amber" if hours is not None and hours <= 12 else "green",
             "severity_tone": {"critical": "red", "high": "red", "medium": "amber"}.get(
@@ -249,6 +253,31 @@ def individuals_notified(request, pk):
 
 @login_required
 @capability_required("breach.manage")
+def closed_addendum(request, pk):
+    """إضافةُ ملحق تقييمٍ بعد الإغلاق (POST فقط؛ الملحقُ لا يُعدَّل ولا يُحذف)."""
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+    return _post_action(
+        request,
+        pk,
+        ClosedAddendumForm,
+        lambda breach, d: add_closed_addendum(
+            breach,
+            ncsa_notified=d["ncsa_notified"],
+            ncsa_reason=d["ncsa_reason"],
+            individuals_required=d["individuals_required"],
+            individuals_reason=d["individuals_reason"],
+            affected_count=d["affected_count"],
+            containment_update=d["containment_update"],
+            user=request.user,
+            request=request,
+        ),
+        "أُضيف ملحقُ التقييم.",
+    )
+
+
+@login_required
+@capability_required("breach.manage")
 def breach_pdf(request, pk):
     breach = selectors.breach_for_school(pk, request.school)
     from django.template.loader import render_to_string
@@ -267,6 +296,7 @@ def breach_pdf(request, pk):
         "breach/pdf_report.html",
         {
             "breach": breach,
+            "addenda": selectors.addenda_for(breach),
             "generated_at": timezone.now(),
             "generated_by": request.user,
         },

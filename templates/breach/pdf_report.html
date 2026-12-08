@@ -99,6 +99,39 @@ pre {
 <pre>{{ breach.notification_text }}</pre>
 {% endif %}
 
+{# ── ملاحق التقييم بعد الإغلاق ───────────────────────────────────── #}
+{% if addenda %}
+<div class="section-head mt-16">ملحق التقييم بعد الإغلاق</div>
+{% for a in addenda %}
+<table class="info-table">
+  <tr>
+    <th>الموقِّع</th>
+    <td colspan="3">{{ a.who }} · {{ a.at|date:"Y/m/d H:i" }}</td>
+  </tr>
+  <tr>
+    <th>قرار إشعار NCSA</th>
+    <td colspan="3">{% if a.ncsa_notified %}أُشعرت الجهة{% else %}لم تُشعَر{% endif %} — {{ a.ncsa_reason }}</td>
+  </tr>
+  <tr>
+    <th>قرار إخطار الأفراد (م.14)</th>
+    <td colspan="3">{% if a.individuals_required %}يلزم{% else %}لا يلزم{% endif %} — {{ a.individuals_reason }}</td>
+  </tr>
+  {% if a.affected_count_corrected != None %}
+  <tr>
+    <th>عدد المتأثرين</th>
+    <td colspan="3">{{ breach.affected_count }} (الأصل) ← {{ a.affected_count_corrected }} (مصحَّح بالملحق)</td>
+  </tr>
+  {% endif %}
+  {% if a.containment_update %}
+  <tr>
+    <th>تحديث الاحتواء</th>
+    <td colspan="3">{{ a.containment_update }}</td>
+  </tr>
+  {% endif %}
+</table>
+{% endfor %}
+{% endif %}
+
 {% endblock %}
 
 {% block signatures %}
