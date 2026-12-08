@@ -42,6 +42,21 @@ jobs:
           python-version: "3.12"
           cache: pip
 
+      # W-20261208-007: حزمُ .deb من ذاكرة main (تحفظها وظيفةُ apt-deb-cache-save في quality-gate.yml بالمفتاح نفسه)
+      # فلا تُنزَّل من الخادم حين يصيب المفتاحُ. غيابُ الذاكرة يعني التنزيلَ كما كان ولا يُفشل الوظيفة.
+      - name: مجلّد حزم apt في ذاكرة (إعداد)
+        run: |
+          mkdir -p "$HOME/apt-archives/partial"
+          chmod -R a+rwX "$HOME/apt-archives"
+          printf '%s\n' "Dir::Cache::archives \"$HOME/apt-archives\";" 'APT::Keep-Downloaded-Packages "true";' |
+            sudo tee /etc/apt/apt.conf.d/98ci-deb-cache > /dev/null
+
+      - name: استعادة حزم apt من الذاكرة
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/apt-archives/*.deb
+          key: apt-debs-${{ runner.os }}-pytest-playwright-0.9.0-${{ hashFiles('.github/workflows/quality-gate.yml') }}
+
       - uses: ./.github/actions/apt-resilient
 
       - name: Install system dependencies for native packages
@@ -150,6 +165,21 @@ jobs:
           python-version: "3.12"
           cache: pip
 
+      # W-20261208-007: حزمُ .deb من ذاكرة main (تحفظها وظيفةُ apt-deb-cache-save في quality-gate.yml بالمفتاح نفسه)
+      # فلا تُنزَّل من الخادم حين يصيب المفتاحُ. غيابُ الذاكرة يعني التنزيلَ كما كان ولا يُفشل الوظيفة.
+      - name: مجلّد حزم apt في ذاكرة (إعداد)
+        run: |
+          mkdir -p "$HOME/apt-archives/partial"
+          chmod -R a+rwX "$HOME/apt-archives"
+          printf '%s\n' "Dir::Cache::archives \"$HOME/apt-archives\";" 'APT::Keep-Downloaded-Packages "true";' |
+            sudo tee /etc/apt/apt.conf.d/98ci-deb-cache > /dev/null
+
+      - name: استعادة حزم apt من الذاكرة
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/apt-archives/*.deb
+          key: apt-debs-${{ runner.os }}-pytest-playwright-0.9.0-${{ hashFiles('.github/workflows/quality-gate.yml') }}
+
       - uses: ./.github/actions/apt-resilient
 
       - name: Install system dependencies for native packages
@@ -207,6 +237,21 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # W-20261208-007: حزمُ .deb من ذاكرة main (تحفظها وظيفةُ apt-deb-cache-save في quality-gate.yml بالمفتاح نفسه)
+      # فلا تُنزَّل من الخادم حين يصيب المفتاحُ. غيابُ الذاكرة يعني التنزيلَ كما كان ولا يُفشل الوظيفة.
+      - name: مجلّد حزم apt في ذاكرة (إعداد)
+        run: |
+          mkdir -p "$HOME/apt-archives/partial"
+          chmod -R a+rwX "$HOME/apt-archives"
+          printf '%s\n' "Dir::Cache::archives \"$HOME/apt-archives\";" 'APT::Keep-Downloaded-Packages "true";' |
+            sudo tee /etc/apt/apt.conf.d/98ci-deb-cache > /dev/null
+
+      - name: استعادة حزم apt من الذاكرة
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/apt-archives/*.deb
+          key: apt-debs-${{ runner.os }}-pytest-playwright-0.9.0-${{ hashFiles('.github/workflows/quality-gate.yml') }}
 
       - uses: ./.github/actions/apt-resilient
 
