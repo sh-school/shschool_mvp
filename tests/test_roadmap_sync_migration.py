@@ -13059,3 +13059,167 @@ def test_0124_spec_codes_texts_and_dependency_on_0123() -> None:
     assert _sync124.RK9 == "RK9" and _sync124.RK9_VALUE == 1
     assert _sync124.RK9_DATE == date(2026, 12, 8)
     assert _sync124.Migration.dependencies == [("roadmap", "0123_sync_rep13_rep15_2026_12_07")]
+
+
+# ── 0125: قرارات المالك في SCH-13 وU-23 وPUL-04 (2026-12-08) ──
+
+_sync125 = importlib.import_module("roadmap.migrations.0125_owner_decisions_2026_12_08")
+
+
+class _Apps125:
+    @staticmethod
+    def get_model(_app: str, name: str) -> object:
+        return {"RoadmapItem": RoadmapItem}[name]
+
+
+def _line125(text: str) -> str:
+    return f"{_sync125.STAMP} {text}"
+
+
+def test_0125_sch13_doing_becomes_deferred_once_and_keeps_progress_and_dates() -> None:
+    from datetime import date
+
+    _item112("SCH-13", status="doing", progress=25)
+    assert _sync125.defer_sch13(RoadmapItem) == ["SCH-13"]
+    item = RoadmapItem.objects.get(code="SCH-13")
+    assert (item.status, item.progress) == ("deferred", 25)
+    assert (item.start_date, item.end_date) == (date(2026, 11, 20), date(2026, 12, 2))
+    assert item.note == f"قديمة\n{_line125(_sync125.SCH13_TEXT)}"
+    assert _sync125.defer_sch13(RoadmapItem) == []
+    assert RoadmapItem.objects.get(code="SCH-13").note.count(_line125(_sync125.SCH13_TEXT)) == 1
+
+
+def test_0125_sch13_done_or_deferred_is_left_untouched() -> None:
+    for status in ("done", "deferred"):
+        _item112("SCH-13", status=status, progress=100 if status == "done" else 25)
+        assert _sync125.defer_sch13(RoadmapItem) == [], status
+        item = RoadmapItem.objects.get(code="SCH-13")
+        assert (item.status, item.note) == (status, "قديمة"), status
+        RoadmapItem.objects.filter(code="SCH-13").delete()
+
+
+def test_0125_u23_todo_gets_only_the_note_once_and_keeps_status_and_dates() -> None:
+    from datetime import date
+
+    _item112("U-23", status="todo", progress=0)
+    assert _sync125.note_u23(RoadmapItem) == ["U-23"]
+    assert _sync125.note_u23(RoadmapItem) == []
+    item = RoadmapItem.objects.get(code="U-23")
+    assert (item.status, item.progress) == ("todo", 0)
+    assert (item.start_date, item.end_date) == (date(2026, 11, 20), date(2026, 12, 2))
+    assert item.note == f"قديمة\n{_line125(_sync125.U23_TEXT)}"
+    assert item.note.count(_line125(_sync125.U23_TEXT)) == 1
+
+
+def test_0125_u23_done_is_left_untouched() -> None:
+    _item112("U-23", status="done", progress=100)
+    assert _sync125.note_u23(RoadmapItem) == []
+    item = RoadmapItem.objects.get(code="U-23")
+    assert (item.status, item.progress, item.note) == ("done", 100, "قديمة")
+
+
+def test_0125_pul04_owner_gate_is_lifted_once_and_gets_its_note() -> None:
+    _item112("PUL-04", status="todo", progress=0, gate="owner")
+    assert _sync125.lift_pul04_gate(RoadmapItem) == ["PUL-04"]
+    assert _sync125.lift_pul04_gate(RoadmapItem) == []
+    item = RoadmapItem.objects.get(code="PUL-04")
+    assert (item.gate, item.status, item.progress) == ("", "todo", 0)
+    assert item.note == f"قديمة\n{_line125(_sync125.PUL04_TEXT)}"
+    assert item.note.count(_line125(_sync125.PUL04_TEXT)) == 1
+
+
+def test_0125_pul04_with_empty_gate_is_left_untouched() -> None:
+    _item112("PUL-04", status="todo", progress=0, gate="")
+    assert _sync125.lift_pul04_gate(RoadmapItem) == []
+    item = RoadmapItem.objects.get(code="PUL-04")
+    assert (item.gate, item.note) == ("", "قديمة")
+
+
+def test_0125_runs_twice_without_repeating_any_line() -> None:
+    _item112("SCH-13", status="doing", progress=25)
+    _item112("U-23", status="todo", progress=0)
+    _item112("PUL-04", status="todo", progress=0, gate="owner")
+    _sync125.forwards(_Apps125, None)
+    _sync125.forwards(_Apps125, None)
+    for code, text in (
+        ("SCH-13", _sync125.SCH13_TEXT),
+        ("U-23", _sync125.U23_TEXT),
+        ("PUL-04", _sync125.PUL04_TEXT),
+    ):
+        note = RoadmapItem.objects.get(code=code).note
+        assert note.count(_line125(text)) == 1, code
+
+
+def test_0125_does_not_touch_other_items_or_other_fields() -> None:
+    from datetime import date
+
+    _item112("SCH-12", status="doing", progress=40, gate="owner")
+    _item112("PUL-01", status="todo", progress=0, gate="owner")
+    _sync125.forwards(_Apps125, None)
+    sch12 = RoadmapItem.objects.get(code="SCH-12")
+    assert (sch12.status, sch12.progress, sch12.gate, sch12.note) == (
+        "doing",
+        40,
+        "owner",
+        "قديمة",
+    )
+    assert (sch12.start_date, sch12.end_date) == (date(2026, 11, 20), date(2026, 12, 2))
+    pul01 = RoadmapItem.objects.get(code="PUL-01")
+    assert (pul01.status, pul01.progress, pul01.gate, pul01.note) == (
+        "todo",
+        0,
+        "owner",
+        "قديمة",
+    )
+
+
+def test_0125_changes_only_the_fields_it_owns_for_the_three_items() -> None:
+    from datetime import date
+
+    _item112("SCH-13", status="doing", progress=25)
+    _item112("U-23", status="todo", progress=0)
+    _item112("PUL-04", status="todo", progress=0, gate="owner")
+    _sync125.forwards(_Apps125, None)
+    for code in ("SCH-13", "U-23", "PUL-04"):
+        item = RoadmapItem.objects.get(code=code)
+        assert (item.title, item.criterion, item.lane, item.pr) == (
+            "بندٌ اختباريّ",
+            "معيارٌ اختباريّ",
+            "ops",
+            "#1580",
+        ), code
+        assert (item.start_date, item.end_date) == (
+            date(2026, 11, 20),
+            date(2026, 12, 2),
+        ), code
+
+
+def test_0125_missing_items_do_not_block_and_empty_database_is_a_noop() -> None:
+    _sync125.forwards(_Apps125, None)
+    assert RoadmapItem.objects.count() == 0
+    _item112("U-23", status="todo", progress=0)
+    _sync125.forwards(_Apps125, None)
+    assert not RoadmapItem.objects.filter(code__in=["SCH-13", "PUL-04"]).exists()
+    assert RoadmapItem.objects.get(code="U-23").note == f"قديمة\n{_line125(_sync125.U23_TEXT)}"
+
+
+def test_0125_public_texts_have_no_local_path_host_or_long_hex() -> None:
+    import re
+
+    for text in (_sync125.SCH13_TEXT, _sync125.U23_TEXT, _sync125.PUL04_TEXT):
+        assert not re.search(r"[A-Za-z]:[\\/]", text)
+        assert "/Users/" not in text
+        assert not re.search(r"[a-z0-9-]+\.[a-z]{2,}", text, re.IGNORECASE)
+        assert not re.search(r"[0-9a-fA-F]{7,}", text)
+
+
+def test_0125_spec_codes_texts_and_dependency_on_0124() -> None:
+    assert _sync125.SCH13 == "SCH-13" and _sync125.U23 == "U-23" and _sync125.PUL04 == "PUL-04"
+    assert _sync125.STAMP == "[2026-12-08]"
+    assert _sync125.SCH13_TEXT.startswith("يؤجَّل بقرار المالك 2026-12-08:")
+    assert _sync125.SCH13_TEXT.endswith("ويُستأنف بقرار منه.")
+    assert _sync125.U23_TEXT.startswith("قرار المالك 2026-12-08: يبدأ بعد اختبارات الفصل الأول")
+    assert _sync125.U23_TEXT.endswith("ويُحدَّد موعده في يناير 2027.")
+    assert _sync125.PUL04_TEXT.startswith("إذن المالك 2026-12-08 بمدخلَي Beat الجديدين")
+    assert _sync125.PUL04_TEXT.endswith("ويبقى معتمدًا على PUL-01.")
+    assert _sync125.Migration.dependencies == [("roadmap", "0124_close_rep20_2026_12_08")]
