@@ -81,6 +81,7 @@ STAFF_OR_SYSTEM = {
         "developer_feedback.DeveloperMessageNotification",
         "recipient",
     ): "مستلمو إشعارات المطوّر (المطوّر)",
+    ("pulse.PulseConsent", "user"): "موافقةُ كادرٍ على سؤال الأسبوع (لا طلبة ولا أولياء)",
     ("core.WingAssignment", "user"): "تعيينُ مشرفِ جناحٍ أو ميدانيّه (كادر لا طالب)",
     ("transport.SchoolBus", "driver_phone"): "هاتفُ سائقٍ لا طالب",
     ("core.School", "phone"): "هاتفُ المدرسة",
