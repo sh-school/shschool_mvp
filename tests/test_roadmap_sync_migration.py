@@ -13223,3 +13223,189 @@ def test_0125_spec_codes_texts_and_dependency_on_0124() -> None:
     assert _sync125.PUL04_TEXT.startswith("إذن المالك 2026-12-08 بمدخلَي Beat الجديدين")
     assert _sync125.PUL04_TEXT.endswith("ويبقى معتمدًا على PUL-01.")
     assert _sync125.Migration.dependencies == [("roadmap", "0124_close_rep20_2026_12_08")]
+
+
+# ── 0126: إغلاق REP-02 بتنازل، وحسم RD4، وملاحظة PUL-01 برقم #1633 (2026-12-09) ──
+
+_sync126 = importlib.import_module("roadmap.migrations.0126_close_rep02_rd4_note_pul01_2026_12_09")
+
+
+class _Apps126:
+    @staticmethod
+    def get_model(_app: str, name: str) -> object:
+        return {"RoadmapItem": RoadmapItem, "RoadmapDecision": RoadmapDecision}[name]
+
+
+def _line126(text: str) -> str:
+    return f"{_sync126.STAMP} {text}"
+
+
+def _rd4(**over: object) -> RoadmapDecision:
+    fields: dict[str, object] = {
+        "src": "",
+        "title": "قرارٌ اختباريّ",
+        "status": "open",
+        "recommendation": "قديمة",
+    }
+    fields.update(over)
+    return RoadmapDecision.objects.create(code="RD4", **fields)
+
+
+def test_0126_closes_rep02_once_keeping_end_date_and_adding_1631() -> None:
+    from datetime import date
+
+    _item112("REP-02", status="doing", progress=60, end_date=date(2026, 9, 27), pr="#1580")
+    assert _sync126.close_rep02(RoadmapItem) == ["REP-02"]
+    item = RoadmapItem.objects.get(code="REP-02")
+    assert (item.status, item.progress, item.end_date) == ("done", 100, date(2026, 9, 27))
+    assert item.pr == "#1580 #1631"
+    assert item.note == f"قديمة\n{_line126(_sync126.REP02_TEXT)}"
+    assert _sync126.close_rep02(RoadmapItem) == []
+
+
+def test_0126_rep02_without_end_date_gets_the_close_date() -> None:
+    from datetime import date
+
+    _item112("REP-02", status="doing", progress=60, end_date=None, pr="")
+    assert _sync126.close_rep02(RoadmapItem) == ["REP-02"]
+    item = RoadmapItem.objects.get(code="REP-02")
+    assert item.end_date == date(2026, 12, 9)
+    assert item.pr == "#1631"
+
+
+def test_0126_rep02_done_is_left_untouched() -> None:
+    from datetime import date
+
+    _item112("REP-02", status="done", progress=100, end_date=date(2026, 9, 27), pr="#1580")
+    assert _sync126.close_rep02(RoadmapItem) == []
+    item = RoadmapItem.objects.get(code="REP-02")
+    assert (item.status, item.progress, item.pr, item.note) == ("done", 100, "#1580", "قديمة")
+
+
+def test_0126_rd4_open_becomes_decided_once_with_its_recommendation() -> None:
+    from datetime import date
+
+    _rd4()
+    assert _sync126.decide_rd4(RoadmapDecision) == ["RD4"]
+    assert _sync126.decide_rd4(RoadmapDecision) == []
+    decision = RoadmapDecision.objects.get(code="RD4")
+    assert (decision.status, decision.decision_date) == ("decided", date(2026, 12, 9))
+    assert decision.recommendation == f"قديمة\n{_line126(_sync126.RD4_TEXT)}"
+    assert decision.recommendation.count(_line126(_sync126.RD4_TEXT)) == 1
+    assert (decision.title, decision.src, decision.decider) == ("قرارٌ اختباريّ", "", "")
+
+
+def test_0126_rd4_decided_is_left_untouched() -> None:
+    from datetime import date
+
+    _rd4(status="decided", decision_date=date(2026, 11, 1))
+    assert _sync126.decide_rd4(RoadmapDecision) == []
+    decision = RoadmapDecision.objects.get(code="RD4")
+    assert (decision.status, decision.decision_date, decision.recommendation) == (
+        "decided",
+        date(2026, 11, 1),
+        "قديمة",
+    )
+
+
+def test_0126_pul01_todo_becomes_doing_with_the_pr_and_note_once() -> None:
+    _item112("PUL-01", status="todo", progress=0, pr="")
+    assert _sync126.note_pul01(RoadmapItem) == ["PUL-01"]
+    assert _sync126.note_pul01(RoadmapItem) == []
+    item = RoadmapItem.objects.get(code="PUL-01")
+    assert (item.status, item.progress) == ("doing", 0)
+    assert item.pr == "#1633"
+    assert item.note == f"قديمة\n{_line126(_sync126.PUL01_TEXT)}"
+    assert item.note.count(_line126(_sync126.PUL01_TEXT)) == 1
+
+
+def test_0126_pul01_doing_keeps_status_progress_and_appends_the_pr() -> None:
+    _item112("PUL-01", status="doing", progress=40, pr="#1580")
+    assert _sync126.note_pul01(RoadmapItem) == ["PUL-01"]
+    item = RoadmapItem.objects.get(code="PUL-01")
+    assert (item.status, item.progress, item.pr) == ("doing", 40, "#1580 #1633")
+
+
+def test_0126_pul01_done_is_left_untouched() -> None:
+    _item112("PUL-01", status="done", progress=100, pr="#1580")
+    assert _sync126.note_pul01(RoadmapItem) == []
+    item = RoadmapItem.objects.get(code="PUL-01")
+    assert (item.status, item.progress, item.pr, item.note) == ("done", 100, "#1580", "قديمة")
+
+
+def test_0126_runs_twice_without_repeating_any_line_or_pr() -> None:
+    from datetime import date
+
+    _item112("REP-02", status="doing", progress=60, end_date=date(2026, 9, 27), pr="#1580")
+    _item112("PUL-01", status="todo", progress=0, pr="")
+    _rd4()
+    _sync126.forwards(_Apps126, None)
+    _sync126.forwards(_Apps126, None)
+    assert _sync126.close_rep02(RoadmapItem) == []
+    assert _sync126.decide_rd4(RoadmapDecision) == []
+    assert _sync126.note_pul01(RoadmapItem) == []
+    rep02 = RoadmapItem.objects.get(code="REP-02")
+    assert rep02.note.count(_line126(_sync126.REP02_TEXT)) == 1
+    assert rep02.pr == "#1580 #1631"
+    pul01 = RoadmapItem.objects.get(code="PUL-01")
+    assert pul01.note.count(_line126(_sync126.PUL01_TEXT)) == 1
+    assert pul01.pr == "#1633"
+    rd4 = RoadmapDecision.objects.get(code="RD4")
+    assert rd4.recommendation.count(_line126(_sync126.RD4_TEXT)) == 1
+
+
+def test_0126_changes_only_the_fields_it_owns() -> None:
+    from datetime import date
+
+    _item112("REP-02", status="doing", progress=60, end_date=date(2026, 9, 27), pr="#1580")
+    _item112("PUL-01", status="todo", progress=0, pr="")
+    _rd4()
+    _sync126.forwards(_Apps126, None)
+    for code in ("REP-02", "PUL-01"):
+        item = RoadmapItem.objects.get(code=code)
+        assert (item.title, item.criterion, item.lane, item.gate) == (
+            "بندٌ اختباريّ",
+            "معيارٌ اختباريّ",
+            "ops",
+            "owner",
+        ), code
+        assert item.start_date == date(2026, 11, 20), code
+    assert RoadmapItem.objects.get(code="REP-02").end_date == date(2026, 9, 27)
+
+
+def test_0126_missing_items_and_empty_database_are_noops() -> None:
+    _sync126.forwards(_Apps126, None)
+    assert RoadmapItem.objects.count() == 0
+    assert RoadmapDecision.objects.count() == 0
+    _item112("PUL-01", status="todo", progress=0, pr="")
+    _sync126.forwards(_Apps126, None)
+    assert not RoadmapItem.objects.filter(code="REP-02").exists()
+    assert not RoadmapDecision.objects.exists()
+    assert RoadmapItem.objects.get(code="PUL-01").note == f"قديمة\n{_line126(_sync126.PUL01_TEXT)}"
+
+
+def test_0126_public_texts_have_no_local_path_host_or_long_hex() -> None:
+    import re
+
+    for text in (_sync126.REP02_TEXT, _sync126.RD4_TEXT, _sync126.PUL01_TEXT):
+        assert not re.search(r"[A-Za-z]:[\\/]", text)
+        assert "/Users/" not in text
+        assert not re.search(r"[a-z0-9-]+\.[a-z]{2,}", text, re.IGNORECASE)
+        assert not re.search(r"[0-9a-fA-F]{7,}", text)
+
+
+def test_0126_spec_codes_texts_and_dependency_on_0125() -> None:
+    from datetime import date
+
+    assert _sync126.REP02 == "REP-02" and _sync126.REP02_PR == "#1631"
+    assert _sync126.RD4 == "RD4"
+    assert _sync126.PUL01 == "PUL-01" and _sync126.PUL01_PR == "#1633"
+    assert _sync126.STAMP == "[2026-12-09]"
+    assert _sync126.CLOSE_DATE == date(2026, 12, 9)
+    assert _sync126.REP02_TEXT.startswith("يُغلق بقرار المالك بتنازل عن شرط «ضمن مهلة المنصّة»")
+    assert _sync126.REP02_TEXT.endswith("التفصيل في /breach/ لا هنا.")
+    assert _sync126.RD4_TEXT.startswith("حُسم بقرار المالك بصفته مسؤول حماية البيانات")
+    assert _sync126.RD4_TEXT.endswith("القرار ومبرّره هناك لا هنا.")
+    assert _sync126.PUL01_TEXT.startswith("دُمج #1633 ونُشر في 2026-12-08:")
+    assert _sync126.PUL01_TEXT.endswith("يبقى التحقّق من بقية المعيار بندًا بندًا قبل الإغلاق.")
+    assert _sync126.Migration.dependencies == [("roadmap", "0125_owner_decisions_2026_12_08")]
