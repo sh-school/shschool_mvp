@@ -27,6 +27,7 @@ from .school_plan_actions_models import SchoolPlanAction, SchoolPlanActionMonth
 from .school_plan_timing import MONTH_NAMES, PHRASES, TimingError, months_for
 from .school_plans_catalog import is_content_pilot
 from .school_plans_models import SchoolPlan
+from .school_plans_services import _forget_owner
 
 MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_ROWS = 500
@@ -263,6 +264,8 @@ def _apply(
     sink: dict[str, list[Any]] = {"new": [], "changed": []}
     created = updated = restored = 0
     seen: set[str] = set()
+    # كلُّ منفّذٍ تغيّر ربطُه (قديمُه وجديدُه) يُبطَل مخزنُ رابط «خططي» له
+    touched: set[Any] = set()
     for order, row in enumerate(parsed, start=1):
         values = dict(row.values, row_order=order)
         values["executor_user_id"] = mapping.get(_key(values["executor_text"]))
@@ -270,6 +273,7 @@ def _apply(
         seen.add(number)
         action = current.get(number)
         if action is None:
+            touched.add(values["executor_user_id"])
             action = SchoolPlanAction(
                 school_id=plan.school_id, plan=plan, created_by=user, updated_by=user, **values
             )
@@ -284,6 +288,7 @@ def _apply(
             elif dirty:
                 updated += 1
             if dirty or was_deleted:
+                touched.update((action.executor_user_id, values["executor_user_id"]))
                 for k, v in dirty.items():
                     setattr(action, k, v)
                 action.updated_by, action.updated_at = user, now
@@ -295,6 +300,7 @@ def _apply(
             action.is_deleted, action.deleted_at = True, now
             action.updated_by, action.updated_at = user, now
             changed.append(action)
+            touched.add(action.executor_user_id)
             removed += 1
     if new_actions:
         SchoolPlanAction.objects.bulk_create(new_actions)
@@ -306,6 +312,7 @@ def _apply(
         SchoolPlanActionMonth.objects.bulk_create(sink["new"])
     if sink["changed"]:
         SchoolPlanActionMonth.all_objects.bulk_update(sink["changed"], _STATE)
+    _forget_owner(*touched)
     return ImportResult(created, updated, restored, removed)
 
 

@@ -148,6 +148,16 @@ urlpatterns = [
         name="school_plan_actions_import",
     ),
     path(
+        "school-plans/<uuid:pk>/actions/followup/",
+        school_plan_actions_views.school_plan_actions_followup,
+        name="school_plan_actions_followup",
+    ),
+    path(
+        "school-plans/actions/",
+        school_plan_actions_views.school_plan_actions_board,
+        name="school_plan_actions_board",
+    ),
+    path(
         "school-plans/<uuid:pk>/actions/template/",
         school_plan_actions_views.school_plan_actions_template,
         name="school_plan_actions_template",

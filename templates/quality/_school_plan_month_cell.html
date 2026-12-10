@@ -1,0 +1,2 @@
+{# شارةُ خانة شهر: `cell.slot` الصفُّ أو None خارج التوقيت، و`cell.late` من التصنيف (W-20261210-002). #}
+{% if cell.slot %}{% if cell.late and not cell.slot.status %}<span class="status-badge status-danger">متأخر</span>{% else %}<span class="status-badge {% if cell.slot.status == 'done' %}status-success{% elif cell.slot.status == 'not_done' %}status-danger{% elif cell.slot.status == 'ongoing' %}status-info{% else %}status-gray{% endif %}">{{ cell.slot.get_status_display }}</span>{% endif %}{% else %}<span class="schplan-dim">—</span>{% endif %}

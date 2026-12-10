@@ -9,6 +9,7 @@
 
 {% block content %}
 {% page_header "الخطط المدرسية" icon="document" %}
+  <a href="{% url 'school_plan_actions_board' %}" class="btn-secondary btn-sm">متابعة الإجراءات</a>
   {% for item in years %}
   <a href="{% url 'school_plans_board' %}?year={{ item }}" class="{% if item == year %}btn-primary{% else %}btn-secondary{% endif %} btn-sm"{% if item == year %} aria-current="page"{% endif %}>{{ item }}</a>
   {% endfor %}

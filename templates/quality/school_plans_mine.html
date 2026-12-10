@@ -35,4 +35,34 @@
     </table>
   </div>
 {% endsection_card %}
+
+{% section_card "إجراءات مسندة إليك" icon="document" flush=True %}
+  {% if executor.rows %}
+  <div class="table-wrap table-wrap-scroll">
+    <table class="table schplan-actions-table" data-no-sort>
+      <thead>
+        <tr>
+          <th>الخطة</th><th>رقم</th><th>الإجراء</th><th>التوقيت</th>
+          {% for col in executor.columns %}<th>{{ col.label }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in executor.rows %}
+        <tr>
+          <td>{{ row.action.plan.title }}</td>
+          <td>{{ row.action.number }}</td>
+          <td>{{ row.action.text }}</td>
+          <td>{{ row.action.timing_text }}</td>
+          {% for cell in row.cells %}
+          <td>{% include "quality/_school_plan_month_cell.html" with cell=cell %}</td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="ui-note">لا إجراءات مسندة إليك</p>
+  {% endif %}
+{% endsection_card %}
 {% endblock %}

@@ -7,7 +7,7 @@ from typing import Any
 from django import template
 
 from quality.ministry_followups_selectors import has_pending_recommendations
-from quality.school_plans_selectors import owns_plan_this_year
+from quality.school_plans_selectors import has_plan_work_this_year
 
 register = template.Library()
 
@@ -20,4 +20,5 @@ def has_ministry_recommendations(user: Any) -> bool:
 
 @register.filter
 def owns_school_plan(user: Any) -> bool:
-    return bool(user and user.is_authenticated) and owns_plan_this_year(user)
+    """رابطُ «خططي»: لصاحب خطةٍ أو منفّذٍ مربوطٍ بإجراءٍ (W-20261210-002)."""
+    return bool(user and user.is_authenticated) and has_plan_work_this_year(user)
