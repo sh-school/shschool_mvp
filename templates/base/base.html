@@ -763,6 +763,7 @@ m-student-affairs، m-student-info) تُرسَم في DOM بلا زرٍّ يفت
   </div>
   <div class="sd-section sd-section--wide">
   {% if request.user|can_open:"school_plans_board" %}<a href="{% url 'school_plans_board' %}" role="menuitem">الخطط المدرسية</a>{% endif %}
+  {% if request.user|can_open:"school_plans_by_title" %}<a href="{% url 'school_plans_by_title' %}" role="menuitem">بحث بالمسمى الوظيفي</a>{% endif %}
   {% if request.user|can_open:"ministry_followups_board" %}<a href="{% url 'ministry_followups_board' %}" role="menuitem">متابعات الوزارة</a>{% endif %}
   </div>
 </div>

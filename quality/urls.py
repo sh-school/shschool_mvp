@@ -111,6 +111,11 @@ urlpatterns = [
     ),
     # ── سجلّ الخطط المدرسية ──────────
     path("school-plans/", school_plans_views.school_plans_board, name="school_plans_board"),
+    path(
+        "school-plans/by-title/",
+        school_plans_views.school_plans_by_title,
+        name="school_plans_by_title",
+    ),
     path("school-plans/mine/", school_plans_views.school_plans_mine, name="school_plans_mine"),
     path(
         "school-plans/<uuid:pk>/",

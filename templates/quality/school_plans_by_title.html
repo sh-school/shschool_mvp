@@ -1,0 +1,156 @@
+{% extends "base/base.html" %}
+{% load ui %}
+{% block title %}بحث بالمسمى الوظيفي{% endblock %}
+{% block main_class %}{% page_layout "hub" %}{% endblock %}
+
+{% block breadcrumbs %}
+{% include "components/breadcrumbs.html" with current="بحث بالمسمى" %}
+{% endblock %}
+
+{% block content %}
+{% page_header "بحث بالمسمى الوظيفي" icon="document" %}
+  <a href="{% url 'school_plans_board' %}" class="btn-secondary btn-sm">الخطط المدرسية</a>
+{% endpage_header %}
+
+{# نموذج GET بلا JavaScript: القائمةُ تقترح التسمياتِ والكتابةُ الجزئية تُقبل. #}
+{% filter_bar "بحث بالمسمى الوظيفي" css="jtitle-bar" %}
+  {% field "q" "المسمى الوظيفي" type="search" id="jtitle-q" value=q list="jtitle-list" maxlength=query_max autocomplete="off" grow=True %}
+  <button type="submit" class="btn-primary btn-sm">بحث</button>
+  <datalist id="jtitle-list">{% for item in labels %}<option value="{{ item }}"></option>{% endfor %}</datalist>
+{% endfilter_bar %}
+
+{% if state == "form" %}
+<p class="jtitle-hint">{{ title_count }} مسمى في هذا العام. اكتب حرفين فأكثر أو اختر من القائمة.</p>
+
+{% elif state == "none" %}
+<p class="jtitle-hint" role="status">لا مسمى يطابق «{{ q }}».</p>
+
+{% elif state == "choose" %}
+{% section_card "اختر المسمى" icon="document" flush=True %}
+  <div class="table-wrap table-wrap-scroll">
+    <table class="table" data-no-sort>
+      <thead><tr><th>المسمى</th><th>إجراءات الخطط</th><th>الخطة التشغيلية</th><th>الموظفون</th><th>اللجان</th></tr></thead>
+      <tbody>
+        {% for item in choices %}
+        <tr>
+          <td><a href="{% url 'school_plans_by_title' %}?q={{ item.label|urlencode }}">{{ item.label }}</a></td>
+          <td>{{ item.counts.plans }}</td>
+          <td>{{ item.counts.ops }}</td>
+          <td>{{ item.counts.staff|add:item.counts.mapping }}</td>
+          <td>{{ item.counts.committee }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if matches > choices_max %}<p class="jtitle-hint">عُرض {{ choices_max }} من {{ matches }}</p>{% endif %}
+{% endsection_card %}
+
+{% elif state == "selected" %}
+<h2 class="jtitle-heading">{{ label }}</h2>
+{% if variants %}<p class="jtitle-hint">يُكتب أيضًا: {{ variants|join:"، " }}</p>{% endif %}
+
+{% kpi_strip label="أعداد المسمى" %}
+  {% kpi "إجراءات الخطط" counts.plans %}
+  {% kpi "الخطة التشغيلية" counts.ops %}
+  {% kpi "الموظفون" counts.staff %}
+  {% kpi "اللجان" counts.committee %}
+{% endkpi_strip %}
+
+{% section_card "إجراءات الخطط المدرسية" icon="document" flush=True %}
+  <div class="table-wrap table-wrap-scroll">
+    <table class="table schplan-actions-table" data-no-sort>
+      <thead><tr><th>الخطة</th><th>رقم</th><th>الإجراء</th><th>المنفذ</th><th>الشهر الجاري</th><th>أشهر متأخرة</th></tr></thead>
+      <tbody>
+        {% for row in plan_rows %}
+        <tr>
+          <td><a href="{% url 'school_plan_detail' row.action.plan.pk %}">{{ row.action.plan.title }}</a></td>
+          <td>{{ row.action.number }}</td>
+          <td>{{ row.action.text|truncatechars:80 }}</td>
+          <td>{% if row.action.executor_user %}{{ row.action.executor_user.full_name }}{% else %}<span class="status-badge status-warning">غير مربوط</span>{% endif %}</td>
+          <td>{% include "quality/_school_plan_month_cell.html" with cell=row.cell %}</td>
+          <td>{{ row.late }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6">لا إجراءات خطط بهذا المسمى</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if counts.plans > rows_max %}<p class="jtitle-hint">عُرض {{ rows_max }} من {{ counts.plans }}</p>{% endif %}
+{% endsection_card %}
+
+{% section_card "إجراءات الخطة التشغيلية" icon="document" flush=True %}
+  <div class="table-wrap table-wrap-scroll">
+    <table class="table" data-no-sort>
+      <thead><tr><th>الرقم</th><th>الإجراء</th><th>المنفذ</th><th>الحالة</th></tr></thead>
+      <tbody>
+        {% for item in ops %}
+        {% with proc=item.proc %}
+        <tr>
+          <td>{{ proc.number }}</td>
+          <td>{% if can_procedure %}<a href="{% url 'procedure_detail' proc.pk %}">{{ proc.text|truncatechars:80 }}</a>{% else %}{{ proc.text|truncatechars:80 }}{% endif %}</td>
+          <td>{% if proc.executor_user %}{{ proc.executor_user.full_name }}{% else %}<span class="status-badge status-warning">غير مربوط</span>{% endif %}</td>
+          <td><span class="status-badge status-{{ item.tone }}">{{ proc.get_status_display }}</span></td>
+        </tr>
+        {% endwith %}
+        {% empty %}
+        <tr><td colspan="4">لا إجراءات تشغيلية بهذا المسمى</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if counts.ops > rows_max %}<p class="jtitle-hint">عُرض {{ rows_max }} من {{ counts.ops }}</p>{% endif %}
+{% endsection_card %}
+
+{% section_card "الموظفون" icon="document" flush=True %}
+  {% if unlinked %}
+  <p class="status-warning jtitle-alert" role="status">هذا المسمى غير مربوط بموظف لهذا العام، فإجراءاته لا تصل إلى أحد في «خططي»{% if can_mapping %} — <a href="{% url 'executor_mapping' %}">ربط المنفذين</a>{% endif %}</p>
+  {% endif %}
+  <div class="table-wrap table-wrap-scroll">
+    <table class="table" data-no-sort>
+      <thead><tr><th>يحملونه رسميًّا</th><th>الدور</th></tr></thead>
+      <tbody>
+        {% for member in holders %}
+        <tr><td>{{ member.user.full_name }}</td><td>{{ member.role.get_name_display }}</td></tr>
+        {% empty %}
+        <tr><td colspan="2">لا موظف يحمل هذا المسمى رسميًّا</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="table-wrap table-wrap-scroll">
+    <table class="table" data-no-sort>
+      <thead><tr><th>مربوط في جدول المنفذين للعام</th></tr></thead>
+      <tbody>
+        {% for mapping in mappings %}
+        <tr><td>{% if mapping.user %}{{ mapping.user.full_name }}{% else %}<span class="status-badge status-gray">بلا موظف</span>{% endif %}</td></tr>
+        {% empty %}
+        <tr><td>لا ربط لهذا المسمى في جدول المنفذين</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endsection_card %}
+
+{% section_card "عضوية اللجان" icon="document" flush=True %}
+  <div class="table-wrap table-wrap-scroll">
+    <table class="table" data-no-sort>
+      <thead><tr><th>نوع اللجنة</th><th>المسؤولية</th><th>الاسم</th></tr></thead>
+      <tbody>
+        {% for member in committee %}
+        <tr>
+          <td>{{ member.get_committee_type_display }}</td>
+          <td>{{ member.get_responsibility_display }}</td>
+          <td>{{ member.user.full_name|default:"—" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="3">لا عضوية لجان بهذا المسمى</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if counts.committee > rows_max %}<p class="jtitle-hint">عُرض {{ rows_max }} من {{ counts.committee }}</p>{% endif %}
+{% endsection_card %}
+{% endif %}
+{% endblock %}

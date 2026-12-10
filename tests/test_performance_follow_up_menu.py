@@ -98,7 +98,8 @@ def test_only_the_ready_follow_up_forms_are_gated_links_and_the_rest_say_they_ar
     # القسمُ كلُّه (العنوانُ والبندان) خلف قدرة المدير
     guard = menu.index('{% if request.user|has_capability:"quality.leadership_followup" %}')
     assert guard < menu.index("القيادة العليا") < menu.index(leadership[0])
-    assert menu.count("<a ") == 18 and menu.count("href") == 18 and "onclick" not in menu
+    # 18 رابطًا سابقًا + «بحث بالمسمى الوظيفي» (W-20261210-003)
+    assert menu.count("<a ") == 19 and menu.count("href") == 19 and "onclick" not in menu
     assert "style=" not in menu
     assert menu.count('<span class="sr-only"> — قريبًا</span>') == 5
     # ترتيبُ الروابط كترتيب البنود التي حلّت محلَّها
