@@ -26,6 +26,7 @@ from .school_plans_catalog import (
     ADMINISTRATIVE,
     DEPARTMENT_CODE,
     ORDER,
+    PLAN_CONTENT_PILOT_CODES,
     SECTION_TITLES,
     VICE_PLAN_ROLES,
 )
@@ -213,6 +214,34 @@ def owns_plan_this_year(user: CustomUser) -> bool:
             and SchoolPlan.objects.filter(
                 school=school, academic_year=academic_year_for_school(school), owner=user
             ).exists()
+        )
+        cache.set(key, found, OWNER_CACHE_SECONDS)
+    return bool(found)
+
+
+def has_plan_work_this_year(user: CustomUser) -> bool:
+    """أصاحبُ خطةٍ هو في العام الجاري، أو منفّذٌ مربوطٌ بإجراءٍ حيٍّ في خطة بوّابة؟ (W-20261210-002).
+
+    استعلامُ exists واحدٌ بالمفتاح نفسه ومدّة التخزين نفسها، فيُبطله الإسنادُ والاستيرادُ معًا.
+    """
+    key = owner_cache_key(user.pk)
+    found = cache.get(key)
+    if found is None:
+        school = user.get_school()
+        found = (
+            bool(school)
+            and SchoolPlan.objects.filter(
+                school=school, academic_year=academic_year_for_school(school)
+            )
+            .filter(
+                Q(owner=user)
+                | Q(
+                    code__in=PLAN_CONTENT_PILOT_CODES,
+                    action_rows__executor_user=user,
+                    action_rows__is_deleted=False,
+                )
+            )
+            .exists()
         )
         cache.set(key, found, OWNER_CACHE_SECONDS)
     return bool(found)

@@ -11,6 +11,13 @@
     </form>
   </div>
   {% endif %}
+  {% if action_table.is_owner %}
+  <div class="schplan-actions">
+    <a class="btn-primary btn-sm" href="{% url 'school_plan_actions_followup' plan.pk %}">تسجيل المتابعة الشهرية</a>
+  </div>
+  {% elif actions.manage and not plan.owner_id %}
+  <p class="ui-note">أسند صاحبًا للخطة ليسجّل متابعتها</p>
+  {% endif %}
   {% if action_table.rows %}
   <div class="table-wrap table-wrap-scroll">
     <table class="table schplan-actions-table" data-no-sort>
@@ -31,7 +38,7 @@
           <td>{{ row.action.timing_text }}</td>
           <td>{{ row.action.indicator_text|default:"—" }}</td>
           {% for cell in row.cells %}
-          <td>{% if cell %}<span class="status-badge {% if cell.status == 'done' %}status-success{% elif cell.status == 'not_done' %}status-danger{% elif cell.status == 'ongoing' %}status-info{% else %}status-gray{% endif %}">{{ cell.get_status_display }}</span>{% else %}<span class="schplan-dim">—</span>{% endif %}</td>
+          <td>{% include "quality/_school_plan_month_cell.html" with cell=cell %}</td>
           {% endfor %}
         </tr>
         {% endfor %}

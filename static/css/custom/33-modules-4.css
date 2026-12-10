@@ -1736,4 +1736,7 @@ body:has(.rm-page) .site-footer { flex: none; }
   .schplan-actions-table td { vertical-align: top; }
   .schplan-actions-table td:nth-child(2), .schplan-actions-table td:nth-child(4) { min-inline-size: 14rem; }
   .schplan-dim { color: var(--text-secondary); opacity: .6; }
+  /* المتابعة الشهرية (W-20261210-002): حقلُ الملاحظة أعرض، وزرُّ الحفظ بعد الجدول بمسافة. */
+  .schplan-actions-table input.form-control { min-inline-size: 14rem; }
+  .schplan-save { padding: var(--sp-3); }
 }

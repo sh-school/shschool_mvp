@@ -1,0 +1,73 @@
+{% extends "base/base.html" %}
+{% load ui %}
+{% block title %}المتابعة الشهرية للإجراءات{% endblock %}
+{% block main_class %}{% page_layout "hub" %}{% endblock %}
+
+{% block breadcrumbs %}
+{% include "components/breadcrumbs.html" with current="المتابعة الشهرية" %}
+{% endblock %}
+
+{% block content %}
+{% page_header "المتابعة الشهرية للإجراءات" icon="document" %}
+  <a href="{% url 'school_plan_detail' plan.pk %}" class="btn-secondary btn-sm">عودة إلى الخطة</a>
+{% endpage_header %}
+<p class="ui-note">{{ plan.title }} — سجّل حالة كل إجراء في الشهر المختار. «لم يُسجَّل» يعني لم تُسجَّل متابعة بعد.</p>
+
+{% if month %}
+{% section_card "الشهر" icon="document" %}
+  <form method="get" class="schplan-form">
+    <label for="schplan-month">الشهر</label>
+    <select name="month" id="schplan-month" class="form-control">
+      {% for item in months %}
+      <option value="{{ item.date|date:'Y-m' }}"{% if item.date == month %} selected{% endif %}>{{ item.label }} {{ item.date|date:"Y" }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn-secondary btn-sm">عرض</button>
+  </form>
+{% endsection_card %}
+
+{% section_card "إجراءات الشهر" icon="document" flush=True %}
+  {% if slots %}
+  <form method="post" action="{% url 'school_plan_actions_followup' plan.pk %}?month={{ month|date:'Y-m' }}{% if page %}&amp;page={{ page.number }}{% endif %}">
+    {% csrf_token %}
+    <div class="table-wrap table-wrap-scroll">
+      <table class="table schplan-actions-table" data-no-sort>
+        <thead>
+          <tr><th>رقم</th><th>الإجراء</th><th>المنفذ</th><th>الحالة</th><th>ملاحظة</th></tr>
+        </thead>
+        <tbody>
+          {% for slot in slots %}
+          <tr>
+            <td>{{ slot.action.number }}</td>
+            <td>{{ slot.action.text }}</td>
+            <td>{% if slot.action.executor_user %}{{ slot.action.executor_user.full_name }}{% else %}{{ slot.action.executor_text }}{% endif %}</td>
+            <td>
+              <label for="status_{{ slot.pk }}" class="sr-only">حالة الإجراء {{ slot.action.number }}</label>
+              <select name="status_{{ slot.pk }}" id="status_{{ slot.pk }}" class="form-control">
+                {% for value, label in statuses %}
+                <option value="{{ value }}"{% if value == slot.status %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </td>
+            <td>
+              <label for="note_{{ slot.pk }}" class="sr-only">ملاحظة الإجراء {{ slot.action.number }}</label>
+              <input type="text" name="note_{{ slot.pk }}" id="note_{{ slot.pk }}" class="form-control" maxlength="{{ note_max }}" value="{{ slot.note }}">
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="schplan-actions schplan-save">
+      <button type="submit" class="btn-primary">حفظ المتابعة</button>
+    </div>
+  </form>
+  {% include "components/pagination.html" with page_obj=page %}
+  {% else %}
+  <p class="ui-note">لا إجراءات في هذا الشهر.</p>
+  {% endif %}
+{% endsection_card %}
+{% else %}
+<p class="ui-note">لم يبدأ العام الدراسي بعد، فلا شهر متاح للتسجيل.</p>
+{% endif %}
+{% endblock %}

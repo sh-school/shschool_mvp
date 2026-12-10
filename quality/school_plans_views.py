@@ -65,6 +65,7 @@ def school_plans_mine(request: HttpRequest) -> HttpResponse:
     school = request.school  # type: ignore[attr-defined]
     context = selectors.mine_context(school, request.user)  # type: ignore[arg-type]
     context["back"] = "mine"
+    context["executor"] = actions_selectors.executor_actions(school, request.user)  # type: ignore[arg-type]
     return render(request, "quality/school_plans_mine.html", context)
 
 
@@ -77,7 +78,7 @@ def school_plan_detail(request: HttpRequest, pk: uuid.UUID) -> HttpResponse:
     context = {
         "plan": plan,
         "actions": actions,
-        "action_table": actions_selectors.action_table(plan),
+        "action_table": actions_selectors.action_table(plan, request.user),  # type: ignore[arg-type]
         "files": files,
         "last_version": files[0].version if files else None,
         "staff": selectors.staff_choices(school) if actions.manage else [],
