@@ -21,6 +21,7 @@ from quality.observation_models import (  # noqa: F401
 )
 
 # ── سجلّ الخطط المدرسية — وحدةٌ مستقلّة ──────────
+from quality.school_plan_actions_models import SchoolPlanAction, SchoolPlanActionMonth  # noqa: F401
 from quality.school_plans_models import SchoolPlan, SchoolPlanFile  # noqa: F401
 
 # ── متابعةُ أداء المشرف الإداريّ (نموذج 19) — وحدةٌ مستقلّة ──────────

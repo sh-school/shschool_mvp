@@ -20,6 +20,8 @@ SYNC_ONLY_KINDS = frozenset(
         "exam_control.session_report_pdf",
         "quality.observation_pdf",
         "quality.progress_report_pdf",
+        # قالبُ Excel فارغٌ بأسماء الأعمدة فقط (W-20261210-001): لا بيانات ولا ثِقلَ يستحقّ مهمّةً خلفيّة.
+        "quality.school_plan_actions_template",
         "reports.attendance",
         "reports.certificate",
         "reports.class_results",
