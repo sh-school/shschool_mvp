@@ -5,13 +5,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import date
 from typing import Any
 
 from django.core.paginator import Paginator
-from django.db.models import Prefetch
+from django.db.models import Prefetch, QuerySet
 
 from core.academic_calendar import academic_year_for_school
+from core.capabilities import has_capability
 from core.models import CustomUser, School
 
 from .school_plan_action_status import DUE, LATE, classify, current_month, first_month
@@ -83,20 +85,52 @@ def action_table(plan: SchoolPlan, user: CustomUser | None = None) -> dict[str, 
     }
 
 
+def pilot_actions(
+    school: School, year: str, codes: Iterable[str] | None = None
+) -> QuerySet[SchoolPlanAction]:
+    """إجراءاتُ خطط البوّابة الحيّة لمدرسةٍ وعام (المحذوفُ يخفيه المدير الافتراضي).
+
+    الشروطُ مشتركةٌ بين «إجراءاتي» والبحث بالمسمّى؛ و`codes` يحصر الخطط بقسمٍ (وإلا كلُّ خطط البوّابة).
+    """
+    return SchoolPlanAction.objects.filter(
+        school=school,
+        plan__school=school,
+        plan__academic_year=year,
+        plan__code__in=PLAN_CONTENT_PILOT_CODES if codes is None else list(codes),
+        plan__is_deleted=False,
+    )
+
+
+def month_summary(
+    action: SchoolPlanAction, current: date
+) -> tuple[SchoolPlanActionMonth | None, int]:
+    """خانةُ الشهر الجاري (أو None) وعددُ الأشهر المتأخرة للإجراء — من الأشهر الحيّة المجلوبة مسبقًا."""
+    first = first_month(action.created_at)
+    slots = action.live_months  # type: ignore[attr-defined]
+    late = sum(1 for m in slots if classify(m.month, m.status, first, current) == LATE)
+    return next((m for m in slots if m.month == current), None), late
+
+
+def title_search_page(
+    school: School, user: CustomUser, sections: tuple[str, ...], q: str
+) -> dict[str, Any]:
+    """سياقُ صفحة «بحث بالمسمى»: القراءةُ كلُّها هنا دفعةً واحدة، وصلاحيتا الروابط تُفحصان مرّةً."""
+    from . import job_title_search  # استيرادٌ متأخّر: الوحدةُ تستورد هذه الوحدة
+
+    context = job_title_search.search_page(school, sections, q)
+    context["can_procedure"] = has_capability(user, "quality.access")
+    context["can_mapping"] = has_capability(user, "quality.manage")
+    return context
+
+
 def executor_actions(school: School, user: CustomUser) -> dict[str, Any]:
     """إجراءاتُ المنفّذ المربوط في خطط البوّابة للعام الجاري (قراءةٌ فقط)."""
     year = academic_year_for_school(school)
     columns = year_months(year)
     current = current_month()
     actions = (
-        SchoolPlanAction.objects.filter(
-            school=school,
-            executor_user=user,
-            plan__school=school,
-            plan__academic_year=year,
-            plan__code__in=PLAN_CONTENT_PILOT_CODES,
-            plan__is_deleted=False,
-        )
+        pilot_actions(school, year)
+        .filter(executor_user=user)
         .select_related("plan")
         .prefetch_related(_live_months())
         .order_by("plan__code", "row_order")

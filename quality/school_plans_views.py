@@ -60,6 +60,20 @@ def school_plans_board(request: HttpRequest) -> HttpResponse:
 
 
 @login_required
+@capability_required(MANAGE)
+@require_GET
+def school_plans_by_title(request: HttpRequest) -> HttpResponse:
+    """بحثٌ بالمسمّى الوظيفي في أربعة مصادر؛ الخططُ المدرسيةُ مقصورةٌ على أقسام المستخدم."""
+    sections = selectors.managed_sections(request.user)  # type: ignore[arg-type]
+    if not sections:
+        raise PermissionDenied
+    school = request.school  # type: ignore[attr-defined]
+    q = request.GET.get("q", "")
+    context = actions_selectors.title_search_page(school, request.user, sections, q)  # type: ignore[arg-type]
+    return render(request, "quality/school_plans_by_title.html", context)
+
+
+@login_required
 @require_GET
 def school_plans_mine(request: HttpRequest) -> HttpResponse:
     school = request.school  # type: ignore[attr-defined]

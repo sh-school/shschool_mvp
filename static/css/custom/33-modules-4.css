@@ -1739,4 +1739,9 @@ body:has(.rm-page) .site-footer { flex: none; }
   /* المتابعة الشهرية (W-20261210-002): حقلُ الملاحظة أعرض، وزرُّ الحفظ بعد الجدول بمسافة. */
   .schplan-actions-table input.form-control { min-inline-size: 14rem; }
   .schplan-save { padding: var(--sp-3); }
+  /* بحثٌ بالمسمى الوظيفي (W-20261210-003): شريطٌ يلتفّ على الجوال، وتنبيهُ «غير مربوط» بنبرة التحذير. */
+  .jtitle-bar { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: flex-end; }
+  .jtitle-heading { margin-block: var(--sp-3) var(--sp-1); }
+  .jtitle-hint { color: var(--text-secondary); font-size: var(--text-xs); margin-block: var(--sp-2); }
+  .jtitle-alert { padding: var(--sp-2) var(--sp-3); margin: var(--sp-2); border-radius: var(--radius-1-5); }
 }
