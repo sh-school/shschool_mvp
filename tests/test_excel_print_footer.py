@@ -104,6 +104,7 @@ _HELPERS = ("apply_print_footer(", "excel_to_response(", "_wb_to_response(", ".t
 #: مصنّفاتٌ تُنشأ في مكانٍ وتُحفظ في آخر — مع سببها.
 CREATED_ELSEWHERE_SAVED_THROUGH_A_HELPER = {
     "staff_affairs/attendance/daily.py": "يُحفظ عبر `excel_to_response` في `staff_affairs/views_attendance.py`",
+    "quality/school_plan_actions_services.py": "قالبٌ يُحفظ عبر `ExcelService.to_response` في `quality/school_plan_actions_views.py`",
 }
 
 

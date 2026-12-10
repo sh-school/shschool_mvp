@@ -9,6 +9,7 @@ from . import (
     grievance_views,
     ministry_followups_views,
     observation_views,
+    school_plan_actions_views,
     school_plans_views,
     supervisor_followup_send_views,
     supervisor_followup_views,
@@ -140,6 +141,16 @@ urlpatterns = [
         "school-plans/<uuid:pk>/files/<uuid:file_pk>/",
         school_plans_views.school_plan_download,
         name="school_plan_download",
+    ),
+    path(
+        "school-plans/<uuid:pk>/actions/import/",
+        school_plan_actions_views.school_plan_actions_import,
+        name="school_plan_actions_import",
+    ),
+    path(
+        "school-plans/<uuid:pk>/actions/template/",
+        school_plan_actions_views.school_plan_actions_template,
+        name="school_plan_actions_template",
     ),
     # ── الإشراف على أداء المعلّم (الملاحظة الصفّية) ──────────
     path("observations/", observation_views.observation_list, name="observation_list"),

@@ -20,6 +20,7 @@ from django.views.decorators.http import require_GET, require_POST
 from core.academic_calendar import academic_year_for_school
 from core.capabilities import capability_required
 
+from . import school_plan_actions_selectors as actions_selectors
 from . import school_plans_selectors as selectors
 from . import school_plans_services as services
 from .school_plans_models import RETURN_REASON_MAX, SchoolPlan
@@ -76,6 +77,7 @@ def school_plan_detail(request: HttpRequest, pk: uuid.UUID) -> HttpResponse:
     context = {
         "plan": plan,
         "actions": actions,
+        "action_table": actions_selectors.action_table(plan),
         "files": files,
         "last_version": files[0].version if files else None,
         "staff": selectors.staff_choices(school) if actions.manage else [],

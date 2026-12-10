@@ -68,3 +68,11 @@ ORDER: dict[str, int] = {kind.code: index for index, kind in enumerate(PLAN_KIND
 #: الخططُ المفردة (19) — كلُّ ما عدا خطط الأقسام.
 SINGLE_CODES: tuple[str, ...] = tuple(k.code for k in PLAN_KINDS if k.code != DEPARTMENT_CODE)
 CODE_CHOICES: list[tuple[str, str]] = [(k.code, k.title) for k in PLAN_KINDS]
+
+#: خططُ تجربة «إجراءات الخطة» (W-20261210-001): ما خارجها يعطي 404 ولا يُعرض له جدول.
+PLAN_CONTENT_PILOT_CODES: tuple[str, ...] = ("academic_achievement",)
+
+
+def is_content_pilot(code: str) -> bool:
+    """أخطةُ هذا الرمز ضمن بوّابة تجربة الإجراءات؟"""
+    return code in PLAN_CONTENT_PILOT_CODES

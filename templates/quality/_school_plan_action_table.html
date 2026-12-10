@@ -1,0 +1,44 @@
+{% load ui %}
+{% section_card "إجراءات الخطة" icon="document" %}
+  {% if actions.upload %}
+  <div class="schplan-actions">
+    <a class="btn-secondary btn-sm" href="{% url 'school_plan_actions_template' plan.pk %}" data-app-file>تنزيل القالب</a>
+    <form method="post" action="{% url 'school_plan_actions_import' plan.pk %}" enctype="multipart/form-data" class="schplan-form">
+      {% csrf_token %}
+      <label for="schplan-actions-file" class="sr-only">ملف إجراءات الخطة (xlsx)</label>
+      <input type="file" name="file" id="schplan-actions-file" accept=".xlsx" class="form-control" required>
+      <button type="submit" class="btn-primary btn-sm">استيراد الإجراءات</button>
+    </form>
+  </div>
+  {% endif %}
+  {% if action_table.rows %}
+  <div class="table-wrap table-wrap-scroll">
+    <table class="table schplan-actions-table" data-no-sort>
+      <thead>
+        <tr>
+          <th>م</th><th>الهدف</th><th>رقم</th><th>الإجراء</th><th>المنفذ</th><th>التوقيت</th><th>المؤشر</th>
+          {% for col in action_table.columns %}<th>{{ col.label }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in action_table.rows %}
+        <tr>
+          <td>{% if row.show_goal %}{{ row.action.goal_seq }}{% endif %}</td>
+          <td>{% if row.show_goal %}{{ row.action.goal_text }}{% endif %}</td>
+          <td>{{ row.action.number }}</td>
+          <td>{{ row.action.text }}</td>
+          <td>{{ row.executor }}</td>
+          <td>{{ row.action.timing_text }}</td>
+          <td>{{ row.action.indicator_text|default:"—" }}</td>
+          {% for cell in row.cells %}
+          <td>{% if cell %}<span class="status-badge {% if cell.status == 'done' %}status-success{% elif cell.status == 'not_done' %}status-danger{% elif cell.status == 'ongoing' %}status-info{% else %}status-gray{% endif %}">{{ cell.get_status_display }}</span>{% else %}<span class="schplan-dim">—</span>{% endif %}</td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="ui-note">لم تُدخل إجراءات بعد.</p>
+  {% endif %}
+{% endsection_card %}
