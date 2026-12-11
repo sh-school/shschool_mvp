@@ -1,6 +1,7 @@
 """بحثٌ بالمسمّى الوظيفي في قسم الخطط (W-20261210-003)."""
 
 import logging
+from datetime import date
 
 import pytest
 from django.db import connection
@@ -15,7 +16,9 @@ from quality.models import (
     SchoolPlan,
     SchoolPlanAction,
 )
+from quality.school_plan_actions_models import DONE, SchoolPlanActionMonth
 from quality.school_plan_actions_selectors import executor_actions
+from quality.school_plan_timing import month_label, year_months
 from tests.conftest import SchoolFactory, UserFactory
 from tests.test_quality_models import make_domain, make_procedure
 from tests.test_school_plan_action_followup import _move_to, imported  # noqa: F401
@@ -193,6 +196,39 @@ def test_late_months_counted_from_classify(imported, people, client_as, monkeypa
     body = _body(client_as, people["principal"], "منسق المادة")
     row = body.split("إجراء 1.1")[1].split("</tr>")[0]
     assert "لم يُسجَّل" in row and "<td>2</td>" in row
+
+
+def _action_row(body, number):
+    """صفُّ الإجراء في جدول الخطط كما يُعرض."""
+    return body.split(f"إجراء {number}")[1].split("</tr>")[0]
+
+
+def test_plan_table_has_a_column_per_academic_month(imported, people, client_as, monkeypatch):  # noqa: F811
+    _move_to(monkeypatch, 2025, 12)
+    body = _body(client_as, people["principal"], "منسق المادة")
+    head = body.split('class="table schplan-actions-table"')[1].split("</thead>")[0]
+    labels = [month_label(m) for m in year_months("2025-2026")]
+    assert len(set(labels)) == 10
+    positions = [head.index(f"<th>{label}</th>") for label in labels]
+    assert positions == sorted(positions)
+    assert "<th>أشهر متأخرة</th>" in head and "الشهر الجاري" not in head
+    assert head.index("<th>أشهر متأخرة</th>") > positions[-1]
+
+
+def test_late_cells_and_count_agree(imported, people, client_as, monkeypatch):  # noqa: F811
+    _move_to(monkeypatch, 2025, 12)  # أكتوبر ونوفمبر مضيا بلا تسجيل، فكلٌّ منهما خانةٌ «متأخر»
+    row = _action_row(_body(client_as, people["principal"], "منسق المادة"), "1.1")
+    assert row.count("متأخر") == 2 and "<td>2</td>" in row
+
+
+def test_done_month_is_not_late(imported, people, client_as, monkeypatch):  # noqa: F811
+    SchoolPlanActionMonth.objects.filter(
+        action__plan=imported, action__number="1.1", month=date(2025, 10, 1)
+    ).update(status=DONE)
+    _move_to(monkeypatch, 2025, 12)
+    row = _action_row(_body(client_as, people["principal"], "منسق المادة"), "1.1")
+    assert 'status-success">تم</span>' in row
+    assert row.count("متأخر") == 1 and "<td>1</td>" in row
 
 
 # ── عدد الاستعلامات والسجلات ───────────────────────────────────
