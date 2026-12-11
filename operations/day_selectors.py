@@ -510,10 +510,14 @@ def director_day_section(user: Any, school: Any, today: dt.date) -> dict[str, An
     الرابطُ إلى «متابعة الحضور» لمن يحمل قدرتَها وحدَه (D-171م: العددُ والرابطُ لا الأسماء).
     """
     from core.capabilities import has_capability
+    from operations.school_days import exam_day_label
 
+    day = school_day_summary(school, today)
     return {
-        "day": school_day_summary(school, today),
+        "day": day,
         "can_follow_up": has_capability(user, "student_affairs.follow_up"),
+        # اسمُ يومِ الاختبار: يُعرض في اللوحة، وفي يومٍ مغلقٍ لا معنى له فيكون فارغاً.
+        "day_exam_label": "" if day.phase == PHASE_CLOSED else exam_day_label(school, today),
     }
 
 

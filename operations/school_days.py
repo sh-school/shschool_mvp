@@ -47,6 +47,9 @@ NOT_YET_OPEN = "لم يبدأ دوامُ الطلبة بعد"
 #: وما دام العامُ بلا هذا الحدث فلا شيء يتغيّر: كان الصيفُ كلُّه «يومَ دراسة» مفتوحاً (U-40).
 ENDED = "انتهى دوامُ الطلبة"
 
+#: أنواعُ أحداثِ تقويم الوزارة التي تعني يومَ اختبارات: منتصف الفصل ونهايته والدور الثاني.
+EXAM_EVENT_TYPES = ("midterm_exam", "final_exam", "makeup_exam", "second_round")
+
 
 def student_grade(student: CustomUser, school: School) -> str | None:
     """صفُّ الطالب الحاليّ في هذه المدرسة — لتضييق فحص الإجازة إلى نطاقه.
@@ -190,6 +193,38 @@ def is_school_day(school: School, day: dt.date, grade: str | None = None) -> boo
         return False
     openings, endings = _boundaries(school, day, day, grade)
     return not (_before_opening(day, openings) or _after_ending(day, endings))
+
+
+def exam_day_label(school: School, day: dt.date) -> str:
+    """أسماءُ الاختبارات التي تقع في اليوم، مفصولةً بـ « · »، و`""` إن لم يكن يومَ اختبار.
+
+    مصدران بلا هجرة: أحداثُ تقويم الوزارة بأنواع الاختبار (ومعها نطاقُ الصفّ بين قوسين إن لم يكن «الجميع»)،
+    ودوراتُ كنترول الاختبارات في المدرسة نفسها — تغطّي ما تختلف فيه المدرسة عن التقويم.
+    والأسماءُ بلا تكرار وبترتيب وقوعها. استعلامان ثابتان.
+
+    يومُ الاختبار يبقى يومَ دوام (الطلبةُ يحضرون الاختبار): لا يغيّر `is_school_day` ولا حسابَ الغياب.
+    """
+    # استيرادٌ داخل الدالّة لئلّا يدور الاستيراد بين التطبيقين.
+    from exam_control.models import ExamSession
+
+    names: list[str] = []
+    events = CalendarEvent.objects.filter(
+        academic_year__school=school,
+        event_type__in=EXAM_EVENT_TYPES,
+        audience__in=("both", "students"),
+        start_date__lte=day,
+        end_date__gte=day,
+    ).order_by("start_date", "pk")
+    for event in events:
+        name = event.name.strip()
+        if name and event.grade_scope != "all":
+            name = f"{name} ({event.get_grade_scope_display()})"
+        names.append(name)
+    sessions = ExamSession.objects.filter(
+        school=school, start_date__lte=day, end_date__gte=day
+    ).order_by("start_date", "pk")
+    names.extend(session.strip() for session in sessions.values_list("name", flat=True))
+    return " · ".join(dict.fromkeys(name for name in names if name))
 
 
 class SchoolDays:

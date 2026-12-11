@@ -91,6 +91,8 @@ def _director_day(ctx: dict) -> dict:
         "day_follow_url": follow_url,
         "day_incomplete_tone": _pending(c.incomplete, "amber"),
         "day_pending_tone": _pending(c.pending, "amber"),
+        # يومُ اختبارات: «غير مرصود» متوقَّعٌ فيه (الحصصُ لا تُرصد كلُّها)، فلونُه عاديٌّ لا تنبيه.
+        "day_unrecorded_tone": "maroon" if ctx.get("day_exam_label") else "amber",
         "day_sections_label": f"{c.sections_registered} من {c.sections_total}",
         "day_sections_sub": sections_sub,
         "day_slots_sub": f"انتهت {day.slots_ended} · جارية {day.slots_running}",

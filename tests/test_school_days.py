@@ -13,18 +13,21 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import AcademicYear, CalendarEvent
+from exam_control.models import ExamSession
 from operations.absence_file import _SchoolDays
 from operations.excuses import _grace_after
 from operations.school_days import (
     NOT_YET_OPEN,
     WEEKEND,
     SchoolDays,
+    exam_day_label,
     is_school_day,
     school_day,
     student_grade,
 )
 from tests.conftest import (
     ClassGroupFactory,
+    SchoolFactory,
     StudentEnrollmentFactory,
     UserFactory,
 )
@@ -237,3 +240,82 @@ class TestBeforeStudentsStart:
         )
 
         assert school_day(school, self.SECOND_ROUND_TUESDAY).holiday == HOLIDAY
+
+
+class TestTheExamDay:
+    """يومُ الاختبار يُسمّى ولا يغيّر الدوام: أحداثُ تقويم الوزارة ودوراتُ كنترول الاختبارات.
+
+    الثلاثاءُ TUESDAY (2026-09-15) لا اختباراتَ فيه في البذرة، فكلُّ اسمٍ يظهر هنا من الاختبار نفسه.
+    """
+
+    @staticmethod
+    def _exam_event(school, event_type, name, *, audience="both", grade_scope="all", day=TUESDAY):
+        academic_year = AcademicYear.objects.get(
+            school=school, start_date__lte=day, end_date__gte=day
+        )
+        return CalendarEvent.objects.create(
+            academic_year=academic_year,
+            event_type=event_type,
+            name=name,
+            start_date=day,
+            end_date=day,
+            audience=audience,
+            grade_scope=grade_scope,
+        )
+
+    def test_a_final_exam_for_all_grades_names_the_day(self, school, seeded_calendar):
+        self._exam_event(school, "final_exam", "امتحاناتُ نهاية الفصل")
+
+        assert exam_day_label(school, TUESDAY) == "امتحاناتُ نهاية الفصل"
+        assert is_school_day(school, TUESDAY), "يومُ الاختبار يبقى يومَ دوام"
+        assert school_day(school, TUESDAY).is_open
+
+    def test_a_grade_scope_follows_the_name(self, school, seeded_calendar):
+        self._exam_event(school, "final_exam", "اختبارُ الشهادة", grade_scope="g12")
+
+        assert exam_day_label(school, TUESDAY) == "اختبارُ الشهادة (الصف ١٢)"
+
+    def test_a_staff_only_exam_is_not_an_exam_day_for_students(self, school, seeded_calendar):
+        self._exam_event(school, "final_exam", "اجتماعُ تقييمٍ للموظفين", audience="staff")
+
+        assert exam_day_label(school, TUESDAY) == ""
+
+    def test_a_midterm_exam_counts_too(self, school, seeded_calendar):
+        self._exam_event(school, "midterm_exam", "اختباراتُ منتصف الفصل")
+
+        assert exam_day_label(school, TUESDAY) == "اختباراتُ منتصف الفصل"
+
+    def test_an_exam_session_of_this_school_counts_and_another_schools_does_not(
+        self, school, seeded_calendar
+    ):
+        ExamSession.objects.create(
+            school=school, name="دورةُ الفصل الأول", start_date=TUESDAY, end_date=TUESDAY
+        )
+        other = SchoolFactory()
+        ExamSession.objects.create(
+            school=other, name="دورةٌ لمدرسةٍ أخرى", start_date=TUESDAY, end_date=TUESDAY
+        )
+
+        assert exam_day_label(school, TUESDAY) == "دورةُ الفصل الأول"
+
+    def test_the_same_name_is_shown_once(self, school, seeded_calendar):
+        self._exam_event(school, "final_exam", "اختبارُ الفصل")
+        ExamSession.objects.create(
+            school=school, name="اختبارُ الفصل", start_date=TUESDAY, end_date=TUESDAY
+        )
+
+        assert exam_day_label(school, TUESDAY) == "اختبارُ الفصل"
+
+    def test_a_day_outside_every_window_has_no_label(self, school, seeded_calendar):
+        self._exam_event(school, "final_exam", "امتحاناتُ نهاية الفصل")
+
+        assert exam_day_label(school, WEDNESDAY) == ""
+
+    def test_the_label_reads_two_queries_whatever_the_count(
+        self, school, seeded_calendar, django_assert_num_queries
+    ):
+        self._exam_event(school, "final_exam", "امتحاناتُ نهاية الفصل")
+        self._exam_event(school, "midterm_exam", "اختباراتُ منتصف الفصل")
+
+        with django_assert_num_queries(2):
+            exam_day_label(school, TUESDAY)
