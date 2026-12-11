@@ -1,11 +1,17 @@
 {% extends "base/base.html" %}
 {% load icons %}
-{% load static ui %}
+{% load static ui navigation %}
 {% block title %}إعدادات الجدول والتفريغات — {{ year }}{% endblock %}
 
 {% block breadcrumbs %}
-{% url 'smart_schedule' as smart_url %}
-{% include "components/breadcrumbs.html" with parent_url=smart_url parent_label="الجدولة الذكية" current="إعدادات الجدول والتفريغات" %}
+{% comment %}الأبُ «الجدولةُ الذكيّة» لمن يفتحها، وإلا «الجدولُ العامّ» — فلا يُعرض رابطٌ يردّه الحارسُ.{% endcomment %}
+{% if request.user|can_open:"smart_schedule" %}
+{% url 'smart_schedule' as parent_url %}
+{% include "components/breadcrumbs.html" with parent_url=parent_url parent_label="الجدولة الذكية" current="إعدادات الجدول والتفريغات" %}
+{% else %}
+{% url 'weekly_schedule' as parent_url %}
+{% include "components/breadcrumbs.html" with parent_url=parent_url parent_label="الجدول العام" current="إعدادات الجدول والتفريغات" %}
+{% endif %}
 {% endblock %}
 
 {% block content %}
@@ -13,7 +19,9 @@
 <div class="exec-dash">
 
 {% page_header "إعدادات الجدول والتفريغات" subtitle=year icon="settings" %}
+  {% if request.user|can_open:"smart_schedule" %}
   <a href="{% url 'smart_schedule' %}" class="btn-secondary btn-sm">{% icon "back" %} الجدولة الذكية</a>
+  {% endif %}
 {% endpage_header %}
 
 {% comment %}بطاقتان جنباً إلى جنب لا متتاليتان (قرارُ 2026-09-18): كلٌّ منهما

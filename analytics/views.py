@@ -31,6 +31,7 @@ from operations.models import Session, StudentAttendance
 from quality.models import OperationalDomain, OperationalProcedure
 from transport.models import SchoolBus
 
+from .selectors import year_context
 from .services import KPIService
 
 
@@ -42,7 +43,7 @@ from .services import KPIService
 def analytics_dashboard(request):
     """لوحة الإحصاءات المتقدمة للمدير"""
     school = request.user.get_school()
-    year = request.GET.get("year") or academic_year_for(request)
+    year, years = year_context(school, academic_year_for(request), request.GET.get("year"))
     today = timezone.now().date()
 
     # ── KPIs الأساسية ─────────────────────────────────────────
@@ -125,13 +126,13 @@ def analytics_dashboard(request):
             "year": year,
             "school": school,
             "today": today,
-            **_dashboard_presentation(kpis, school),
+            **_dashboard_presentation(kpis, school, years),
         },
     )
 
 
-def _dashboard_presentation(kpis: dict, school) -> dict:
-    """نصوصُ بطاقات لوحة المدير وألوانُها — ما كان يُركَّب ويُشرَط في القالب.
+def _dashboard_presentation(kpis: dict, school, years: list[str]) -> dict:
+    """نصوصُ بطاقات لوحة المدير وألوانُها، وخياراتُ العام — ما كان يُركَّب ويُشرَط في القالب.
 
     كانت بطاقاتُ الخدمات تُلحق بالرقم سطرَ تنبيهٍ («3 مزمنة»، «2 جسيمة»،
     «5 متأخرة») ثمّ يكرّره شريطُ تنبيهٍ تحتها. فصار اللونُ التنبيه: أحمرُ حين
@@ -144,6 +145,7 @@ def _dashboard_presentation(kpis: dict, school) -> dict:
         kpis["overdue_books"],
     )
     return {
+        "years": years,
         "subtitle": f"نظرة شاملة على أداء {getattr(school, 'name', '') or 'المدرسة'}",
         "att_label": f"{kpis['att_pct_today']}%",
         "present_label": f"{kpis['present_today']} حاضر",

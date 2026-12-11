@@ -17,7 +17,6 @@ class TestAcademicManagementStubs:
     """
 
     STUB_URLS = [
-        ("academic_management:evaluations", "التقييمات والدرجات"),
         ("academic_management:departments", "إدارة الأقسام التعليمية"),
         ("academic_management:test_analytics", "تحليلات الاختبارات"),
         ("academic_management:department_reports", "التقارير الخاصة بالقسم"),
@@ -47,7 +46,7 @@ class TestAcademicManagementStubs:
 
     def test_stub_pages_require_login(self, client):
         """Unauthenticated users should be redirected (login_required)."""
-        url = reverse("academic_management:evaluations")
+        url = reverse("academic_management:departments")
         response = client.get(url)
         # login_required redirects to LOGIN_URL
         assert response.status_code in (
@@ -58,14 +57,37 @@ class TestAcademicManagementStubs:
     def test_menu_label_updated_in_base_template(self, client_as, principal_user):
         """Verify the renamed header label 'إدارة الشؤون الأكاديمية' appears in nav."""
         c = client_as(principal_user)
-        response = c.get(reverse("academic_management:evaluations"))
+        response = c.get(reverse("academic_management:departments"))
         content = response.content.decode("utf-8")
         # New label must be present (via base.html nav)
         assert "إدارة الشؤون الأكاديمية" in content
 
     def test_all_eight_routes_exist(self):
-        """سبعةٌ قيد التطوير، وبابُ «الإسناد» صار شاشةً حقيقيّة."""
-        assert len(self.STUB_URLS) == 7, "سبعةٌ بقيت قيد التطوير بعد إنجاز شاشة الإسناد"
+        """ستٌّ قيد التطوير بعد تحويل «التقييمات والدرجات» إلى لوحتها العاملة، وبابُ «الإسناد» شاشةٌ حقيقيّة."""
+        assert len(self.STUB_URLS) == 6, "ستٌّ بقيت قيد التطوير بعد تحويل التقييمات وإنجاز الإسناد"
         for url_name, _ in [*self.STUB_URLS, ("academic_management:assignments", "")]:
             url = reverse(url_name)
             assert url.startswith("/academic/"), f"{url_name} should be under /academic/, got {url}"
+
+
+@pytest.mark.django_db
+class TestEvaluationsPointsToTheWorkingDashboard:
+    """«التقييمات والدرجات» تقود إلى لوحة التقييمات العاملة، لا إلى صفحة «قيد التطوير»."""
+
+    def test_the_old_evaluations_address_redirects_to_the_dashboard(
+        self, client_as, principal_user
+    ):
+        response = client_as(principal_user).get(reverse("academic_management:evaluations"))
+        assert response.status_code == 302
+        assert response.url == reverse("assessments_dashboard")
+
+    def test_the_old_evaluations_address_still_requires_login(self, client):
+        response = client.get(reverse("academic_management:evaluations"))
+        assert response.status_code in (301, 302)
+        assert "/login" in response.url or "login" in response.url
+
+    def test_the_principal_menu_links_the_dashboard_not_the_stub(self, client_as, principal_user):
+        html = client_as(principal_user).get("/dashboard/", follow=True).content.decode("utf-8")
+        assert "التقييمات والدرجات" in html
+        assert f'href="{reverse("assessments_dashboard")}"' in html
+        assert f'href="{reverse("academic_management:evaluations")}"' not in html
