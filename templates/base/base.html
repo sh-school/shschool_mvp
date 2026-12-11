@@ -528,11 +528,11 @@ m-student-affairs، m-student-info) تُرسَم في DOM بلا زرٍّ يفت
 
 {# REQ-SH-002 — Client 001 menu restructure (11 items، كلُّها باقيةٌ بلا حذف). #}
 {% comment %}
-عمودٌ لكلّ قسمٍ فوق 1025px (sd-menu--cols-4) — كلُّ قسمٍ فيه عنصرٌ واحدٌ على
-الأقلّ متاحٌ لكلّ من يفتح هذه القائمة (can_open وحدَه بلا قيد دورٍ)، فلا يفرغ
-عمودٌ كاملاً لمن لا يملك القيدَ الأضيق (الجدولة الذكية/الإسناد).
+عمودٌ لكلّ قسمٍ فوق 1025px (sd-menu--cols-3): ثلاثةُ أقسامٍ. كلُّ قسمٍ يظهر
+بعنوانه حين يملك من يفتح القائمة رابطاً فيه (can_open)، فلا يُرسَم عنوانٌ فوق
+عمودٍ فارغ. صفحاتُ «قيد التطوير» الست لا رابطَ لها هنا حتى تُبنى (أمر المالك 2026-12-11).
 {% endcomment %}
-<div class="sd-menu sd-menu--cols-4" id="m-academic" role="menu" aria-label="إدارة الشؤون الأكاديمية">
+<div class="sd-menu sd-menu--cols-3" id="m-academic" role="menu" aria-label="إدارة الشؤون الأكاديمية">
   <div class="sd-section">
   <div class="sd-label">الجدول والجدولة</div>
   {% comment %}
@@ -570,39 +570,18 @@ m-student-affairs، m-student-info) تُرسَم في DOM بلا زرٍّ يفت
   {% endif %}
   {% endif %}
   </div>
+  {% if request.user|can_open:"assessments_dashboard" %}
   <div class="sd-section">
   <div class="sd-label">تقييم الطلاب وتعليمهم</div>
-  {% if request.user|can_open:"assessments_dashboard" %}
   <a href="{% url 'assessments_dashboard' %}" role="menuitem">{% icon "assessments" %} التقييمات والدرجات</a>
-  {% endif %}
-  {% if request.user|can_open:"academic_management:test_analytics" %}
-  <a href="{% url 'academic_management:test_analytics' %}" role="menuitem">{% icon "exam_analytics" %} تحليلات الاختبارات</a>
-  {% endif %}
-  {% if request.user|can_open:"academic_management:elearning" %}
-  <a href="{% url 'academic_management:elearning' %}" role="menuitem">{% icon "elearning" %} التعليم الإلكتروني</a>
-  {% endif %}
   </div>
+  {% endif %}
+  {% if request.user|can_open:"observation_list" %}
   <div class="sd-section">
   <div class="sd-label">الزيارات ومتابعة الأداء</div>
-  {% if request.user|can_open:"observation_list" %}
   <a href="{% url 'observation_list' %}" role="menuitem">{% icon "observation" %} الزيارات الصفية</a>
-  {% endif %}
-  {% if request.user|can_open:"academic_management:class_performance" %}
-  <a href="{% url 'academic_management:class_performance' %}" role="menuitem">{% icon "observation_reports" %} تقارير الأداء الصفي</a>
-  {% endif %}
-  {% if request.user|can_open:"academic_management:underperformance" %}
-  <a href="{% url 'academic_management:underperformance' %}" role="menuitem">{% icon "failing_students" %} إدارة الأداء دون المستوى</a>
-  {% endif %}
   </div>
-  <div class="sd-section">
-  <div class="sd-label">الأقسام والتقارير</div>
-  {% if request.user|can_open:"academic_management:departments" %}
-  <a href="{% url 'academic_management:departments' %}" role="menuitem">{% icon "departments" %} إدارة الأقسام التعليمية</a>
   {% endif %}
-  {% if request.user|can_open:"academic_management:department_reports" %}
-  <a href="{% url 'academic_management:department_reports' %}" role="menuitem">{% icon "reports" %} التقارير الخاصة بالقسم</a>
-  {% endif %}
-  </div>
 </div>
 
 {% comment %}
