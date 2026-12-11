@@ -130,6 +130,46 @@ def test_a_refused_approval_leaves_the_draft_untouched(client_as, school):
     assert gen.status == "draft"
 
 
+@ON
+def test_the_menu_does_not_offer_the_smart_schedule_to_the_principal(client_as, school):
+    """الرابطُ الذي تردّه الشاشةُ بـ403 لا يُعرض: can_open يقرأ الحصرَ نفسَه، والقائمةُ تتبعه."""
+    from core.navigation import can_open
+
+    principal = staff(school, "principal")
+    assert not can_open(principal, "smart_schedule")
+    assert can_open(staff(school, "platform_developer"), "smart_schedule")
+    html = client_as(principal).get("/dashboard/", follow=True).content.decode()
+    assert f'href="{reverse("smart_schedule")}"' not in html
+
+
+@ON
+def test_the_settings_page_hides_the_smart_link_from_the_principal(client_as, school):
+    """صفحةُ الإعدادات تفتح للمدير، بلا زرّ الجدولة الذكية ولا أبٍ يشير إليها."""
+    html = client_as(staff(school, "principal")).get(reverse("schedule_settings")).content.decode()
+    assert f'href="{reverse("smart_schedule")}"' not in html
+    assert f'href="{reverse("weekly_schedule")}"' in html
+
+
+@ON
+def test_the_developer_still_sees_the_smart_link_in_the_settings_page(client_as, school):
+    html = (
+        client_as(staff(school, "platform_developer"))
+        .get(reverse("schedule_settings"))
+        .content.decode()
+    )
+    assert f'href="{reverse("smart_schedule")}"' in html
+
+
+@OFF
+def test_with_the_switch_off_the_principal_is_offered_the_smart_schedule(client_as, school):
+    from core.navigation import can_open
+
+    principal = staff(school, "principal")
+    assert can_open(principal, "smart_schedule")
+    html = client_as(principal).get("/dashboard/", follow=True).content.decode()
+    assert f'href="{reverse("smart_schedule")}"' in html
+
+
 def test_the_default_in_production_settings_is_on():
     from pathlib import Path
 

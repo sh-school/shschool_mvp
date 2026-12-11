@@ -14,6 +14,7 @@ import pytest
 
 from assessments.models import SubjectClassSetup
 from operations.models import Subject
+from tests.conftest import ClassGroupFactory
 
 
 @pytest.fixture
@@ -203,3 +204,51 @@ class TestReportsViews:
         c = client_as(principal_user)
         resp = c.get("/reports/behavior/excel/")
         assert resp.status_code == 302 and resp["Location"].startswith("/exports/")
+
+
+# ══════════════════════════════════════════════════
+#  قائمة العام في لوحة التحليلات: الجاري وسنواتُ الشعب، و?year= من الخيارات وحدها
+# ══════════════════════════════════════════════════
+
+
+def _option(html: str, year: str) -> str:
+    """وسمُ الخيار بقيمة العام — أو سلسلةٌ فارغة إن غاب."""
+    import re
+
+    match = re.search(rf'<option value="{re.escape(year)}"[^>]*>', html)
+    return match.group(0) if match else ""
+
+
+class TestAnalyticsYearChoices:
+    def test_the_current_year_is_offered_and_selected_without_a_query(
+        self, client_as, principal_user, seeded_calendar
+    ):
+        html = client_as(principal_user).get("/analytics/").content.decode("utf-8")
+        assert "selected" in _option(html, seeded_calendar), seeded_calendar
+
+    def test_an_old_class_year_is_offered_and_selected_when_asked(
+        self, client_as, principal_user, school, seeded_calendar
+    ):
+        ClassGroupFactory(school=school, academic_year="2023-2024")
+        html = client_as(principal_user).get("/analytics/").content.decode("utf-8")
+        assert _option(html, "2023-2024"), "سنةُ شعبةٍ قديمةٍ تظهر خيارًا"
+        assert "selected" not in _option(html, "2023-2024")
+
+        html = (
+            client_as(principal_user)
+            .get("/analytics/", {"year": "2023-2024"})
+            .content.decode("utf-8")
+        )
+        assert "selected" in _option(html, "2023-2024")
+        assert "selected" not in _option(html, seeded_calendar)
+
+    def test_an_unknown_year_falls_back_to_the_current_one(
+        self, client_as, principal_user, seeded_calendar
+    ):
+        html = (
+            client_as(principal_user)
+            .get("/analytics/", {"year": "1999-2000"})
+            .content.decode("utf-8")
+        )
+        assert "selected" in _option(html, seeded_calendar)
+        assert "1999-2000" not in html, "القيمةُ غيرُ الموجودة لا تُعرض ولا تُقبل"

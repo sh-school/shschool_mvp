@@ -572,8 +572,8 @@ m-student-affairs، m-student-info) تُرسَم في DOM بلا زرٍّ يفت
   </div>
   <div class="sd-section">
   <div class="sd-label">تقييم الطلاب وتعليمهم</div>
-  {% if request.user|can_open:"academic_management:evaluations" %}
-  <a href="{% url 'academic_management:evaluations' %}" role="menuitem">{% icon "assessments" %} التقييمات والدرجات</a>
+  {% if request.user|can_open:"assessments_dashboard" %}
+  <a href="{% url 'assessments_dashboard' %}" role="menuitem">{% icon "assessments" %} التقييمات والدرجات</a>
   {% endif %}
   {% if request.user|can_open:"academic_management:test_analytics" %}
   <a href="{% url 'academic_management:test_analytics' %}" role="menuitem">{% icon "exam_analytics" %} تحليلات الاختبارات</a>

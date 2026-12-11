@@ -19,6 +19,7 @@ from typing import Any
 
 from django.urls import NoReverseMatch, resolve, reverse
 
+from core.capabilities.schedule_developer_only import schedule_developer_only_blocks
 from core.unrestricted_role import has_unrestricted_role, is_excluded_developer
 
 
@@ -116,6 +117,10 @@ def can_open(user: Any, url_name: str) -> bool:
     # قدراتٌ استثناها المالكُ للمطوّر (D-128م: رصدُ الغياب) فلا يَعِده رابطٌ يُردّ عنده بـ403.
     key = _url_capability(url_name)
     if key is not None and is_excluded_developer(user, key):
+        return False
+    # قدرةٌ حصرها المالكُ بمطوّر المنصّة (توليد الجدول واعتماده): الحارسُ نفسُه يردّ من لا يملكها،
+    # فالرابطُ الذي يعد بها يُخفى قبل أن تردّه الشاشةُ بـ403 — ومصدرُ الحكم واحدٌ هو الحارس.
+    if key is not None and schedule_developer_only_blocks(user, key):
         return False
     if user.is_superuser or has_unrestricted_role(user):
         return True

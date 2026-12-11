@@ -7,7 +7,7 @@ REQ-SH-003 — 4 academic reports + landing page (Client #001, MTG-007)
 
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.template.loader import render_to_string
 
 from core.capabilities import capability_required
@@ -39,7 +39,8 @@ def _stub_view(request, page_title_ar: str, icon: str = "📚"):
 
 @login_required
 def evaluations(request):
-    return _stub_view(request, "التقييمات والدرجات", "📊")
+    """«التقييمات والدرجات» صارت لوحةَ التقييمات العاملة — الإشارةُ القديمةُ تُحوَّل إليها."""
+    return redirect("assessments_dashboard")
 
 
 @login_required
