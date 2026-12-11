@@ -20,11 +20,12 @@
   {% comment %}بطاقةٌ واحدةٌ لأرقام اليوم ونبضِ الأقسام (طلب المالك 2026-09-23): صفُّ غياب اليوم ثمّ نبضُ الأقسام.{% endcomment %}
   {% section_card "نبض المدرسة" meta="اليوم وهذا الشهر" icon="dashboard" %}
     {% if day_open %}
+    {% if day_exam_label %}{% callout "info" show=True %}يومُ اختبارات: {{ day_exam_label }} — قد لا تُرصد الحصص فيه كلّها، فـ«غير مرصود» و«لم يُحسم» هنا متوقَّعان.{% endcallout %}{% endif %}
     {% kpi_strip label="اليوم" %}
       {% kpi day_headline_label day_headline_value sub=day_headline_sub tone=day_headline_tone href=day_follow_url key="school.headline" %}
       {% kpi "غائب بعذر" day.school.absent_excused tone="maroon" key="school.absent_excused" %}
       {% kpi "لم يُحسم" day.school.incomplete sub="رصدُ شعبته ناقص" tone=day_incomplete_tone key="school.incomplete" %}
-      {% if day_final %}{% kpi "غير مرصود" day.school.unrecorded sub="لا رصدَ له" tone="amber" key="school.unrecorded" %}{% endif %}
+      {% if day_final %}{% kpi "غير مرصود" day.school.unrecorded sub="لا رصدَ له" tone=day_unrecorded_tone key="school.unrecorded" %}{% endif %}
       {% kpi "رصدٌ معلّق" day.school.pending sub="بانتظار الاعتماد" tone=day_pending_tone key="school.pending" %}
       {% kpi "شعب سُجّلت حصصها" day_sections_label sub=day_sections_sub tone="maroon" %}
       {% if not day_final %}{% kpi "خرجوا من الفصل" day.exits_students sub=day_exits_sub tone="maroon" key="exits.students" %}{% endif %}

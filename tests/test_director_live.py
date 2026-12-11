@@ -3,11 +3,14 @@
 العقد: JSON بحقل `schema` بلا أسماء، مخزَّنٌ 20 ث في ذاكرةٍ مشتركة، 403 لغير المدير، `no-store`. والصفحةُ تُرسم أرقاماً ورابطاً لا أسماء (D-171م).
 """
 
+import datetime as dt
 import json
 
 import pytest
 from django.core.cache import cache
+from django.utils import timezone
 
+from exam_control.models import ExamSession
 from operations import day_selectors as day_summary
 from tests.attendance_fixtures import *  # noqa: F401,F403
 from tests.conftest import MembershipFactory, RoleFactory, StudentEnrollmentFactory, UserFactory
@@ -78,3 +81,34 @@ def test_the_payload_and_the_page_carry_no_student_names(client_as, school, klas
     assert kid.full_name not in page
     assert "data-director-live" in page or "لا دوامَ اليوم" in page
     assert StudentEnrollmentFactory is not None
+
+
+#: ثلاثاءُ من أسبوعٍ دراسيٍّ في البذرة بلا اختبارات — يومٌ عاديٌّ للوحة المدير.
+PAGE_TUESDAY = dt.date(2026, 9, 15)
+
+
+@pytest.fixture
+def tuesday_morning(monkeypatch, seeded_calendar):
+    """الثلاثاءُ 9:45 بتوقيت المدرسة: يومٌ دراسيٌّ مفتوحٌ تُعرض فيه لوحةُ المدير."""
+    frozen = timezone.make_aware(dt.datetime.combine(PAGE_TUESDAY, dt.time(9, 45)))
+    monkeypatch.setattr("django.utils.timezone.now", lambda: frozen)
+    return frozen
+
+
+def test_an_exam_day_names_the_exam_on_the_director_page(client_as, school, tuesday_morning):
+    ExamSession.objects.create(
+        school=school,
+        name="دورةُ منتصف الفصل",
+        start_date=PAGE_TUESDAY,
+        end_date=PAGE_TUESDAY,
+    )
+
+    page = client_as(_user(school, "principal")).get("/dashboard/").content.decode()
+
+    assert "يومُ اختبارات: دورةُ منتصف الفصل" in page
+
+
+def test_an_ordinary_day_shows_no_exam_line(client_as, school, tuesday_morning):
+    page = client_as(_user(school, "principal")).get("/dashboard/").content.decode()
+
+    assert "يومُ اختبارات" not in page
