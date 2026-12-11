@@ -60,7 +60,13 @@
 {% section_card "إجراءات الخطط المدرسية" icon="document" flush=True %}
   <div class="table-wrap table-wrap-scroll">
     <table class="table schplan-actions-table" data-no-sort>
-      <thead><tr><th>الخطة</th><th>رقم</th><th>الإجراء</th><th>المنفذ</th><th>الشهر الجاري</th><th>أشهر متأخرة</th></tr></thead>
+      <thead>
+        <tr>
+          <th>الخطة</th><th>رقم</th><th>الإجراء</th><th>المنفذ</th>
+          {% for col in plan_columns %}<th>{{ col.label }}</th>{% endfor %}
+          <th>أشهر متأخرة</th>
+        </tr>
+      </thead>
       <tbody>
         {% for row in plan_rows %}
         <tr>
@@ -68,11 +74,13 @@
           <td>{{ row.action.number }}</td>
           <td>{{ row.action.text|truncatechars:80 }}</td>
           <td>{% if row.action.executor_user %}{{ row.action.executor_user.full_name }}{% else %}<span class="status-badge status-warning">غير مربوط</span>{% endif %}</td>
-          <td>{% include "quality/_school_plan_month_cell.html" with cell=row.cell %}</td>
+          {% for cell in row.cells %}
+          <td>{% include "quality/_school_plan_month_cell.html" with cell=cell %}</td>
+          {% endfor %}
           <td>{{ row.late }}</td>
         </tr>
         {% empty %}
-        <tr><td colspan="6">لا إجراءات خطط بهذا المسمى</td></tr>
+        <tr><td colspan="{{ plan_columns|length|add:5 }}">لا إجراءات خطط بهذا المسمى</td></tr>
         {% endfor %}
       </tbody>
     </table>

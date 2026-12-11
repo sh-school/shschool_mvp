@@ -101,16 +101,6 @@ def pilot_actions(
     )
 
 
-def month_summary(
-    action: SchoolPlanAction, current: date
-) -> tuple[SchoolPlanActionMonth | None, int]:
-    """خانةُ الشهر الجاري (أو None) وعددُ الأشهر المتأخرة للإجراء — من الأشهر الحيّة المجلوبة مسبقًا."""
-    first = first_month(action.created_at)
-    slots = action.live_months  # type: ignore[attr-defined]
-    late = sum(1 for m in slots if classify(m.month, m.status, first, current) == LATE)
-    return next((m for m in slots if m.month == current), None), late
-
-
 def title_search_page(
     school: School, user: CustomUser, sections: tuple[str, ...], q: str
 ) -> dict[str, Any]:

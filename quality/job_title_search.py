@@ -19,8 +19,9 @@ from .models.committee import QualityCommitteeMember
 from .models.operational import ExecutorMapping, OperationalProcedure
 from .presentation import procedure_status_tone
 from .school_plan_action_status import current_month
-from .school_plan_actions_selectors import _live_months, month_summary, pilot_actions
+from .school_plan_actions_selectors import _cells, _columns, _live_months, pilot_actions
 from .school_plan_actions_services import _key
+from .school_plan_timing import year_months
 from .school_plans_catalog import BY_CODE, PLAN_CONTENT_PILOT_CODES
 
 #: حدُّ نصّ البحث، وعددُ عناصر قائمة الاختيار، وصفوفُ كلّ قسم.
@@ -161,10 +162,10 @@ def search_page(school: School, sections: tuple[str, ...], raw_query: str) -> di
     return context
 
 
-def _plan_rows(
-    school: School, entry: TitleEntry, sections: tuple[str, ...]
-) -> list[dict[str, Any]]:
+def _plan_rows(school: School, entry: TitleEntry, sections: tuple[str, ...]) -> dict[str, Any]:
+    """أعمدةُ أشهر العام وصفوفُ إجراءات الخطط؛ خانةُ كلّ شهر والمتأخرُ منها من `_cells` نفسها."""
     year = academic_year_for_school(school)
+    columns = year_months(year)
     actions = (
         pilot_actions(school, year, _section_codes(sections))
         .filter(executor_text__in=entry.raws[PLANS])
@@ -173,11 +174,11 @@ def _plan_rows(
         .order_by("plan__code", "row_order")[:ROWS_MAX]
     )
     current = current_month()
-    rows = []
+    rows: list[dict[str, Any]] = []
     for action in actions:
-        slot, late = month_summary(action, current)
-        rows.append({"action": action, "cell": {"slot": slot, "late": False}, "late": late})
-    return rows
+        cells = _cells(action, columns, current)
+        rows.append({"action": action, "cells": cells, "late": sum(1 for c in cells if c["late"])})
+    return {"columns": _columns(columns), "rows": rows}
 
 
 def records(school: School, entry: TitleEntry, sections: tuple[str, ...]) -> dict[str, Any]:
@@ -209,12 +210,14 @@ def records(school: School, entry: TitleEntry, sections: tuple[str, ...]) -> dic
         .select_related("user")
         .order_by("committee_type", "responsibility")[:ROWS_MAX]
     )
+    plan = _plan_rows(school, entry, sections)
     holders: dict[Any, Membership] = {}
     for member in members:
         holders.setdefault(member.user_id, member)  # دون تكرار للمستخدم
     has_work = bool(entry.counts[PLANS] or entry.counts[OPS])
     return {
-        "plan_rows": _plan_rows(school, entry, sections),
+        "plan_columns": plan["columns"],
+        "plan_rows": plan["rows"],
         "ops": [{"proc": p, "tone": procedure_status_tone(p.status)} for p in ops],
         "holders": list(holders.values()),
         "mappings": mappings,
