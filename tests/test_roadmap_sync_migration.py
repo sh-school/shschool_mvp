@@ -13409,3 +13409,171 @@ def test_0126_spec_codes_texts_and_dependency_on_0125() -> None:
     assert _sync126.PUL01_TEXT.startswith("دُمج #1633 ونُشر في 2026-12-08:")
     assert _sync126.PUL01_TEXT.endswith("يبقى التحقّق من بقية المعيار بندًا بندًا قبل الإغلاق.")
     assert _sync126.Migration.dependencies == [("roadmap", "0125_owner_decisions_2026_12_08")]
+
+
+# ── 0127: إصلاحات جولة الإنتاج (#1642 و#1643) ويوم الاختبار (#1644) — بنودُ N- جديدة (2026-12-12) ──
+
+_sync127 = importlib.import_module("roadmap.migrations.0127_sync_tour_fixes_exam_days_2026_12_12")
+
+
+class _Apps127:
+    @staticmethod
+    def get_model(_app: str, name: str) -> object:
+        return {"RoadmapItem": RoadmapItem}[name]
+
+
+def _item127(code: str, **over: object) -> RoadmapItem:
+    fields: dict[str, object] = {
+        "lane": "ops",
+        "title": "بندٌ اختباريّ",
+        "status": "todo",
+        "progress": 0,
+    }
+    fields.update(over)
+    return RoadmapItem.objects.create(code=code, **fields)
+
+
+def _snapshot127() -> list[tuple[object, ...]]:
+    return list(
+        RoadmapItem.objects.order_by("code").values_list(
+            "code",
+            "status",
+            "progress",
+            "pr",
+            "note",
+            "title",
+            "criterion",
+            "start_date",
+            "end_date",
+        )
+    )
+
+
+def test_0127_creates_three_items_after_n185_with_listed_fields() -> None:
+    from datetime import date
+
+    _item127("N-185")
+    assert _sync127.sync(RoadmapItem) == ["N-186", "N-187", "N-188"]
+    expected = {
+        "N-186": ("#1642", "frontend", date(2026, 12, 11), date(2026, 12, 11), 922),
+        "N-187": ("#1643", "frontend", date(2026, 12, 11), date(2026, 12, 11), 923),
+        "N-188": ("#1644", "product", date(2026, 12, 11), date(2026, 12, 12), 924),
+    }
+    for code, (pr, lane, start, end, order) in expected.items():
+        item = RoadmapItem.objects.get(code=code)
+        assert (item.src, item.lane, item.status, item.progress) == ("N", lane, "done", 100), code
+        assert (item.start_date, item.end_date, item.pr) == (start, end, pr), code
+        assert (item.date_basis, item.effort, item.deps, item.gate, item.ref) == (
+            "من تواريخ الدمج؛ سُجّل 2026-12-12",
+            1.0,
+            "",
+            "",
+            "",
+        ), code
+        assert item.sort_order == order, code
+        assert item.note.startswith("[2026-12-12] بند جديد. مدموج ومنشور."), code
+
+
+def test_0127_n186_taken_moves_the_three_to_187_to_189() -> None:
+    _item127("N-185")
+    _item127("N-186", status="doing", progress=50, title="بندٌ قائمٌ")
+    assert _sync127.sync(RoadmapItem) == ["N-187", "N-188", "N-189"]
+    existing = RoadmapItem.objects.get(code="N-186")
+    assert (existing.status, existing.progress, existing.title) == ("doing", 50, "بندٌ قائمٌ")
+    assert RoadmapItem.objects.get(code="N-187").pr == "#1642"
+    assert RoadmapItem.objects.get(code="N-188").pr == "#1643"
+    assert RoadmapItem.objects.get(code="N-189").pr == "#1644"
+
+
+def test_0127_item_already_carrying_a_request_is_skipped_silently() -> None:
+    _item127("N-185")
+    _item127("WNG-09", pr="#1643 #1700")
+    assert _sync127.sync(RoadmapItem) == ["N-186", "N-187"]
+    assert RoadmapItem.objects.get(code="N-186").pr == "#1642"
+    assert RoadmapItem.objects.get(code="N-187").pr == "#1644"
+    assert RoadmapItem.objects.filter(pr__contains="#1643").count() == 1
+    assert RoadmapItem.objects.get(code="WNG-09").pr == "#1643 #1700"
+
+
+def test_0127_longer_number_does_not_count_as_the_same_request() -> None:
+    _item127("N-185", pr="#16420")
+    assert _sync127.sync(RoadmapItem) == ["N-186", "N-187", "N-188"]
+    assert RoadmapItem.objects.get(code="N-185").pr == "#16420"
+
+
+def test_0127_second_run_changes_nothing() -> None:
+    _item127("N-185")
+    _sync127.sync(RoadmapItem)
+    before = _snapshot127()
+    assert _sync127.sync(RoadmapItem) == []
+    _sync127.forwards(_Apps127, None)
+    assert _snapshot127() == before
+
+
+def test_0127_existing_items_are_left_untouched() -> None:
+    from datetime import date
+
+    _item127(
+        "N-185",
+        lane="product",
+        title="عنوانٌ من المطوّر",
+        status="doing",
+        progress=30,
+        pr="#1600",
+        note="ملاحظةٌ قديمة",
+        criterion="معيارٌ قديم",
+        start_date=date(2026, 12, 1),
+        end_date=date(2026, 12, 5),
+    )
+    _sync127.forwards(_Apps127, None)
+    item = RoadmapItem.objects.get(code="N-185")
+    assert (item.lane, item.title, item.status, item.progress) == (
+        "product",
+        "عنوانٌ من المطوّر",
+        "doing",
+        30,
+    )
+    assert (item.pr, item.note, item.criterion) == ("#1600", "ملاحظةٌ قديمة", "معيارٌ قديم")
+    assert (item.start_date, item.end_date) == (date(2026, 12, 1), date(2026, 12, 5))
+
+
+def test_0127_empty_base_is_a_noop_through_forwards() -> None:
+    _sync127.forwards(_Apps127, None)
+    assert RoadmapItem.objects.count() == 0
+    _item127("N-185")
+    _sync127.forwards(_Apps127, None)
+    assert RoadmapItem.objects.filter(pr__contains="#1642").count() == 1
+
+
+def test_0127_public_texts_have_no_local_path_host_or_long_hex() -> None:
+    import re
+
+    for spec in _sync127.ITEMS:
+        for text in (spec["title"], spec["criterion"], spec["note"]):
+            assert not re.search(r"[A-Za-z]:[\\/]", text)
+            assert "/Users/" not in text
+            assert not re.search(r"[a-z0-9-]+\.[a-z]{2,}", text, re.IGNORECASE)
+            assert not re.search(r"[0-9a-fA-F]{7,}", text)
+
+
+def test_0127_spec_texts_codes_and_dependency_on_0126() -> None:
+    assert _sync127.STAMP == "[2026-12-12]"
+    assert _sync127.FIRST_N == 186
+    assert [spec["pr"] for spec in _sync127.ITEMS] == ["#1642", "#1643", "#1644"]
+    assert [spec["sort_order"] for spec in _sync127.ITEMS] == [922, 923, 924]
+    assert _sync127.ITEMS[0]["title"] == (
+        "إصلاحات تنقّل من جولة الإنتاج: رابط الجدولة الذكية، و«التقييمات والدرجات»، وسنة التحليلات"
+    )
+    assert _sync127.ITEMS[1]["title"] == (
+        "قائمة الشؤون الأكاديمية: إخفاء روابط الصفحات الست «قيد التطوير» حتى تُبنى"
+    )
+    assert _sync127.ITEMS[2]["title"] == (
+        "لوحة المدير تعرف أيام الاختبارات فتقول «يوم اختبارات» بدل تنبيه «غير مرصود»"
+    )
+    assert _sync127.ITEMS[1]["criterion"] == (
+        "لا رابط في القائمة إلى صفحة «قيد التطوير»، والمسارات والعروض باقية."
+    )
+    assert _sync127.ITEMS[2]["note"].endswith("يحتاج دورة في كنترول الاختبارات.")
+    assert _sync127.Migration.dependencies == [
+        ("roadmap", "0126_close_rep02_rd4_note_pul01_2026_12_09")
+    ]
