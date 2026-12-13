@@ -22,6 +22,12 @@ echo ""
 echo "📦 Running database migrations..."
 python manage.py migrate --noinput
 
+# 1a. U-12: تشفير نصوص الأعذار — يكنس ما كتبته النسخةُ القديمة صريحاً في فجوة النشر السابق.
+#     يطبع أعداداً لا نصوصاً (عدٌّ صفريٌّ في كلّ حقل = سليم)، وفشلُه يُفشل النشر.
+echo ""
+echo "🔏 Encrypting excuse texts (U-12)..."
+python manage.py encrypt_excuse_texts --apply
+
 # 1b. Seed classroom-observation criteria (idempotent — يزرع كل المدارس)
 echo ""
 echo "📋 Seeding classroom-observation criteria..."

@@ -44,7 +44,7 @@ class ExitPermit(models.Model):
     #: تسلسلُ الإذن داخل المدرسة (يُحسب بالخدمة تحت قفل صفّ المدرسة).
     sequence = models.PositiveIntegerField(verbose_name="التسلسل")
     reason = models.CharField(max_length=12, choices=REASONS, verbose_name="السبب")
-    note = models.CharField(max_length=200, blank=True, verbose_name="تفصيل العذر")
+    note = EncryptedTextField(max_length=200, blank=True, verbose_name="تفصيل العذر")
     exit_at = models.DateTimeField(default=timezone.now, verbose_name="وقت الخروج")
     completed_periods = models.PositiveSmallIntegerField(
         default=0, verbose_name="الحصص المكتملة عند الطلب"

@@ -9,6 +9,7 @@ import uuid
 
 from django.db import models
 
+from core.fields import EncryptedTextField
 from core.models import CustomUser, School
 
 
@@ -36,7 +37,7 @@ class ExcusedExit(models.Model):
         verbose_name="وضعه",
     )
     set_by_role = models.CharField(max_length=20, verbose_name="دورُ واضعه")
-    reason = models.TextField(blank=True, verbose_name="السبب (لواضعه وحدَه)")
+    reason = EncryptedTextField(blank=True, verbose_name="السبب (لواضعه وحدَه)")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="وُضع في")
 
     class Meta:
