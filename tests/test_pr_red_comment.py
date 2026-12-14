@@ -139,6 +139,22 @@ def test_workflow_runs_from_base_with_minimal_permissions_and_no_pr_code():
     assert checkout["with"]["persist-credentials"] is False
 
 
+def _workflow_name(filename: str) -> str:
+    """اسمُ الوركفلو كما هو مكتوبٌ في `name:` ملفِّه؛ المقارنةُ به لا بنصٍّ منسوخٍ في الاختبار."""
+    wf = yaml.safe_load((ROOT / ".github/workflows" / filename).read_text(encoding="utf-8"))
+    return wf["name"]
+
+
+def test_workflow_run_listens_to_all_three_gates_by_their_file_names():
+    # بوّابة الجودة + فحص سطر الاعتماد + حارس الوسم: الأخيران يُعاد تشغيلهما وحدهما عند تعديل الوصف أو الوسم
+    wf = yaml.safe_load((ROOT / ".github/workflows/pr-red-comment.yml").read_text(encoding="utf-8"))
+    assert wf[True]["workflow_run"]["workflows"] == [
+        _workflow_name("quality-gate.yml"),
+        _workflow_name("pr-approval-head.yml"),
+        _workflow_name("gate-label.yml"),
+    ]
+
+
 def test_human_comment_with_marker_is_never_edited():
     human = [{"id": 5, "user": {"login": "attacker"}, "body": pr.MARKER + " x"}]
     api = FakeApi([cr("tests", "failure")], comments=human)
