@@ -690,6 +690,20 @@ def test_opening_and_closing_the_drawer_writes_the_hash_with_replace_state():
     )
 
 
+def test_the_progress_slider_steps_by_one_so_stored_values_are_shown_exactly():
+    """منزلقُ التقدّم خطوتُه 1 لا 5: البند المخزَّن 33 يبقى 33 على المنزلق، ويقبل الخادمُ أيَّ عددٍ صحيح 0-100 (W-20261214-004)."""
+    import pathlib
+
+    source = pathlib.Path("static/js/roadmap.js").read_text(encoding="utf-8")
+
+    start = source.index("type: 'range'")
+    # نهايةُ تعريف المنزلق هي بدايةُ التعريف التالي `var s0`
+    slider = source[start : source.index("var s0 =", start)]
+
+    assert "step: '1'" in slider
+    assert "step: '5'" not in slider
+
+
 def test_no_roadmap_table_is_school_scoped():
     """وثيقةُ مطوّرٍ عن المنصّة: لا `school` في جداولها، فلا سياسةَ RLS تُطلب منها."""
     from django.apps import apps
