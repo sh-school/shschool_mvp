@@ -268,7 +268,7 @@ def grant_excuse(
             "to": date_to.isoformat(),
             "rows": covered,
             "after_deadline": late,
-            "override_reason": excuse.override_reason,
+            "has_override_reason": bool(excuse.override_reason),
             "document": bool(document),
             # من التمس العذر وأقرّ بالتعهّد: الصلةُ والإقرارُ وحدَهما، لا اسمٌ ولا هاتف.
             "applicant_relation": excuse.applicant_relation,
@@ -467,7 +467,7 @@ def approve_excuse(
         excuse.school,
         "update",
         excuse,
-        {"decision": "accepted", "reason": reason, "rows": covered},
+        {"decision": "accepted", "has_reason": True, "rows": covered},
         ip=ip,
     )
     return covered
@@ -489,7 +489,7 @@ def reject_excuse(
     excuse.reviewed_by = by
     excuse.reviewed_at = timezone.now()
     excuse.save(update_fields=["status", "rejection_reason", "reviewed_by", "reviewed_at"])
-    _audit(by, excuse.school, "update", excuse, {"decision": "rejected", "reason": reason}, ip=ip)
+    _audit(by, excuse.school, "update", excuse, {"decision": "rejected", "has_reason": True}, ip=ip)
 
 
 @transaction.atomic
@@ -522,7 +522,7 @@ def revoke_excuse(
         "delete",
         excuse,
         {
-            "reason": reason,
+            "has_reason": True,
             "status": excuse.status,
             "kind": excuse.kind,
             "from": excuse.date_from.isoformat(),

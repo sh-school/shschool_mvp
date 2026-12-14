@@ -330,7 +330,8 @@ class TestRevoking:
         assert standing_for(kids[0], school, grade="G7", on=SUNDAY).unexcused_days == 1
         logs = AuditLog.objects.filter(object_repr__startswith="عذرُ غياب").order_by("timestamp")
         assert [log.action for log in logs] == ["create", "delete"]
-        assert logs[1].changes["reason"] == "القرابةُ من الدرجة الثانية"
+        assert logs[1].changes["has_reason"] is True
+        assert "reason" not in logs[1].changes
 
 
 class TestTheScreen:

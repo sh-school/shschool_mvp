@@ -76,7 +76,7 @@ def grant(
             school,
             "create",
             row,
-            {"late_minutes": row.late_minutes, "reason": excuse.reason},
+            {"late_minutes": row.late_minutes, "has_reason": bool(excuse.reason)},
         )
     return excuse
 

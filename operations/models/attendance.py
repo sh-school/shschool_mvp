@@ -334,7 +334,7 @@ class TardinessExcuse(models.Model):
         related_name="tardiness_excuse",
         verbose_name="سجلُّ التأخّر",
     )
-    reason = models.CharField(max_length=300, blank=True, verbose_name="بيان العذر")
+    reason = EncryptedTextField(max_length=300, blank=True, verbose_name="بيان العذر")
     granted_by = models.ForeignKey(
         CustomUser,
         on_delete=models.SET_NULL,
@@ -378,7 +378,7 @@ class AbsenceExcuse(models.Model):
     date_from = models.DateField(verbose_name="من")
     date_to = models.DateField(verbose_name="إلى")
     kind = models.CharField(max_length=20, choices=KINDS, verbose_name="نوعُ العذر")
-    notes = models.TextField(blank=True, verbose_name="بيان")
+    notes = EncryptedTextField(blank=True, verbose_name="بيان")
     document = models.FileField(
         upload_to=_excuse_upload_path,
         blank=True,
@@ -395,7 +395,7 @@ class AbsenceExcuse(models.Model):
     granted_at = models.DateTimeField(auto_now_add=True, verbose_name="تاريخ التسجيل")
     #: قُبل بعد مهلة اليومين — بصلاحيّة النائب وبسببٍ مكتوب.
     after_deadline = models.BooleanField(default=False, verbose_name="بعد انقضاء المهلة")
-    override_reason = models.TextField(blank=True, verbose_name="سببُ القبول بعد المهلة")
+    override_reason = EncryptedTextField(blank=True, verbose_name="سببُ القبول بعد المهلة")
     #: «مقبول» يُكتب على الصفوف؛ «بانتظار النائب» و«مرفوض» لا يمسّانها.
     status = models.CharField(
         max_length=10,
@@ -414,7 +414,7 @@ class AbsenceExcuse(models.Model):
         verbose_name="قرّره النائب",
     )
     reviewed_at = models.DateTimeField(null=True, blank=True, verbose_name="تاريخ قرار النائب")
-    rejection_reason = models.TextField(
+    rejection_reason = EncryptedTextField(
         blank=True, default="", db_default="", verbose_name="سببُ الرفض"
     )
 
