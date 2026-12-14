@@ -408,7 +408,7 @@
     Object.keys(ST).forEach(function (s) { sel.append(h('option', { value: s, text: ST[s], selected: s === it.status })); });
     var rngLabel = h('span', { text: 'التقدّم ' + (it.progress || 0) + '%' });
     var rng = h('input', {
-      type: 'range', class: 'form-control', min: '0', max: '100', step: '5', value: String(it.progress || 0), 'aria-label': 'تقدّم ' + id,
+      type: 'range', class: 'form-control', min: '0', max: '100', step: '1', value: String(it.progress || 0), 'aria-label': 'تقدّم ' + id,
       oninput: function (e) { rngLabel.textContent = 'التقدّم ' + e.target.value + '%'; },
       onchange: function (e) { save('item', id, { progress: Number(e.target.value) }, 'progress'); }
     });
