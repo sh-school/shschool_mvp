@@ -13862,3 +13862,126 @@ def test_0129_spec_code_pr_texts_and_dependency_on_0128() -> None:
         "ولا حاوية اليوم لأي شجرة مُزالة، وفروعها كلها محفوظة في حزم."
     )
     assert _sync129.Migration.dependencies == [("roadmap", "0128_sync_job_title_search_2026_12_12")]
+
+
+# ── 0130: تقدّم U-12 بعد نشر البطاقة 1 من 3 دون إغلاق (2026-12-14) ──
+
+_sync130 = importlib.import_module("roadmap.migrations.0130_sync_u12_card1_2026_12_14")
+
+
+def _line130(text: str) -> str:
+    return f"{_sync130.STAMP} {text}"
+
+
+def test_0130_moves_u12_to_doing_once_with_progress_start_and_pr() -> None:
+    from datetime import date
+
+    _item112("U-12", status="todo", progress=0, start_date=None, pr="")
+    assert _sync130.sync_u12(RoadmapItem) == ["U-12"]
+    item = RoadmapItem.objects.get(code="U-12")
+    assert (item.status, item.progress, item.start_date) == ("doing", 33, date(2026, 12, 14))
+    assert item.note == f"قديمة\n{_line130(_sync130.U12_TEXT)}"
+    assert item.note.count(_line130(_sync130.U12_TEXT)) == 1
+    assert item.pr == "#1649"
+    assert item.end_date == date(2026, 12, 2)
+
+
+def test_0130_runs_twice_without_repeating_the_note_or_the_pr() -> None:
+    _item112("U-12", status="todo", progress=0, start_date=None, pr="")
+    _sync130.forwards(_Apps106, None)
+    _sync130.forwards(_Apps106, None)
+    assert _sync130.sync_u12(RoadmapItem) == []
+    item = RoadmapItem.objects.get(code="U-12")
+    assert item.note.count(_line130(_sync130.U12_TEXT)) == 1
+    assert item.pr.split().count("#1649") == 1
+    assert item.pr == "#1649"
+
+
+def test_0130_done_u12_is_left_untouched() -> None:
+    from datetime import date
+
+    _item112("U-12", status="done", progress=100, start_date=None, pr="#1500")
+    assert _sync130.sync_u12(RoadmapItem) == []
+    item = RoadmapItem.objects.get(code="U-12")
+    assert (item.status, item.progress, item.start_date, item.note, item.pr) == (
+        "done",
+        100,
+        None,
+        "قديمة",
+        "#1500",
+    )
+    assert item.end_date == date(2026, 12, 2)
+
+
+def test_0130_keeps_an_existing_start_and_a_progress_above_33() -> None:
+    from datetime import date
+
+    _item112("U-12", status="todo", progress=50, pr="#1600")
+    assert _sync130.sync_u12(RoadmapItem) == ["U-12"]
+    item = RoadmapItem.objects.get(code="U-12")
+    assert (item.status, item.progress) == ("doing", 50)
+    assert item.start_date == date(2026, 11, 20)
+    assert item.pr == "#1600 #1649"
+
+
+def test_0130_pr_that_would_exceed_64_chars_stays_as_it_is_and_rest_applies() -> None:
+    existing = " ".join(f"#{n}" for n in range(1000, 1010))
+    assert len(existing) <= 64 and len(f"{existing} #1649") > 64
+    _item112("U-12", status="todo", progress=0, start_date=None, pr=existing)
+    assert _sync130.sync_u12(RoadmapItem) == ["U-12"]
+    item = RoadmapItem.objects.get(code="U-12")
+    assert item.pr == existing
+    assert (item.status, item.progress) == ("doing", 33)
+    assert item.note == f"قديمة\n{_line130(_sync130.U12_TEXT)}"
+
+
+def test_0130_leaves_end_gate_criterion_title_and_lane_as_they_are() -> None:
+    from datetime import date
+
+    _item112("U-12", status="todo", progress=0, start_date=None, pr="")
+    _sync130.forwards(_Apps106, None)
+    item = RoadmapItem.objects.get(code="U-12")
+    assert item.end_date == date(2026, 12, 2)
+    assert item.gate == "owner"
+    assert (item.title, item.criterion, item.lane) == ("بندٌ اختباريّ", "معيارٌ اختباريّ", "ops")
+
+
+def test_0130_does_not_touch_other_items() -> None:
+    _item112("U-11", status="doing", progress=40, start_date=None, pr="#1580")
+    _item112("U-13", status="todo", progress=0, start_date=None, pr="")
+    _sync130.forwards(_Apps106, None)
+    for code in ("U-11", "U-13"):
+        item = RoadmapItem.objects.get(code=code)
+        assert (item.status, item.progress, item.start_date, item.note, item.pr) == (
+            ("doing", 40, None, "قديمة", "#1580")
+            if code == "U-11"
+            else ("todo", 0, None, "قديمة", "")
+        ), code
+
+
+def test_0130_missing_item_and_empty_database_are_noops() -> None:
+    _sync130.forwards(_Apps106, None)
+    assert RoadmapItem.objects.count() == 0
+    assert _sync130.sync_u12(RoadmapItem) == []
+    _item112("U-11", status="doing", progress=40, pr="#1580")
+    _sync130.forwards(_Apps106, None)
+    assert not RoadmapItem.objects.filter(code="U-12").exists()
+
+
+def test_0130_public_text_has_no_local_path_host_or_long_hex() -> None:
+    import re
+
+    text = _sync130.U12_TEXT
+    assert not re.search(r"[A-Za-z]:[\\/]", text)
+    assert "/Users/" not in text
+    assert not re.search(r"[a-z0-9-]+\.[a-z]{2,}", text, re.IGNORECASE)
+    assert not re.search(r"[0-9a-fA-F]{7,}", text)
+
+
+def test_0130_spec_code_pr_texts_and_dependency_on_0129() -> None:
+    assert _sync130.U12 == "U-12"
+    assert _sync130.U12_PR == "#1649"
+    assert _sync130.STAMP == "[2026-12-14]"
+    assert _sync130.U12_TEXT.startswith("البطاقة 1 من 3 دُمجت (#1649) ونُشرت في 2026-12-14:")
+    assert _sync130.U12_TEXT.endswith("خارج المستودع.")
+    assert _sync130.Migration.dependencies == [("roadmap", "0129_close_rep09_2026_12_13")]
