@@ -13985,3 +13985,95 @@ def test_0130_spec_code_pr_texts_and_dependency_on_0129() -> None:
     assert _sync130.U12_TEXT.startswith("البطاقة 1 من 3 دُمجت (#1649) ونُشرت في 2026-12-14:")
     assert _sync130.U12_TEXT.endswith("خارج المستودع.")
     assert _sync130.Migration.dependencies == [("roadmap", "0129_close_rep09_2026_12_13")]
+
+
+# ── 0131: حذف سطر «لم يبدأ» القديم من ملاحظة U-12 (2026-12-14) ──
+
+_sync131 = importlib.import_module("roadmap.migrations.0131_u12_note_cleanup_2026_12_14")
+
+
+def _item131(note: str, **over: object) -> RoadmapItem:
+    from datetime import date
+
+    fields: dict[str, object] = {
+        "status": "doing",
+        "progress": 33,
+        "start_date": date(2026, 12, 14),
+        "end_date": date(2026, 12, 2),
+        "gate": "owner",
+        "note": note,
+        "title": "بندٌ اختباريّ",
+        "criterion": "معيارٌ اختباريّ",
+        "pr": "#1649",
+    }
+    fields.update(over)
+    return RoadmapItem.objects.create(code="U-12", lane="ops", **fields)
+
+
+def test_0131_removes_the_stale_line_and_keeps_the_rest() -> None:
+    from datetime import date
+
+    _item131("لم يبدأ\n[2026-12-14] نص")
+    assert _sync131.clean_u12(RoadmapItem) == ["U-12"]
+    item = RoadmapItem.objects.get(code="U-12")
+    assert item.note == "[2026-12-14] نص"
+    assert (item.status, item.progress, item.start_date, item.end_date, item.pr) == (
+        "doing",
+        33,
+        date(2026, 12, 14),
+        date(2026, 12, 2),
+        "#1649",
+    )
+
+
+def test_0131_runs_twice_without_changing_the_note() -> None:
+    _item131("لم يبدأ\n[2026-12-14] نص")
+    _sync131.forwards(_Apps106, None)
+    _sync131.forwards(_Apps106, None)
+    assert _sync131.clean_u12(RoadmapItem) == []
+    assert RoadmapItem.objects.get(code="U-12").note == "[2026-12-14] نص"
+
+
+def test_0131_note_without_the_stale_line_is_not_saved() -> None:
+    item = _item131("قديمة")
+    before = RoadmapItem.objects.get(code="U-12").updated_at
+    assert _sync131.clean_u12(RoadmapItem) == []
+    after = RoadmapItem.objects.get(code="U-12")
+    assert after.note == "قديمة"
+    assert after.updated_at == before
+    assert item.pk == after.pk
+
+
+def test_0131_phrase_inside_a_longer_line_stays() -> None:
+    _item131("العمل لم يبدأ بعد\n[2026-12-14] نص")
+    assert _sync131.clean_u12(RoadmapItem) == []
+    assert RoadmapItem.objects.get(code="U-12").note == "العمل لم يبدأ بعد\n[2026-12-14] نص"
+
+
+def test_0131_keeps_crlf_endings_of_the_remaining_lines() -> None:
+    _item131("لم يبدأ\r\nسطر أول\r\nسطر ثانٍ")
+    assert _sync131.clean_u12(RoadmapItem) == ["U-12"]
+    assert RoadmapItem.objects.get(code="U-12").note == "سطر أول\r\nسطر ثانٍ"
+
+
+def test_0131_note_that_is_only_the_phrase_becomes_empty() -> None:
+    _item131("لم يبدأ")
+    assert _sync131.clean_u12(RoadmapItem) == ["U-12"]
+    assert RoadmapItem.objects.get(code="U-12").note == ""
+
+
+def test_0131_does_not_touch_other_items_or_an_empty_database() -> None:
+    _sync131.forwards(_Apps106, None)
+    assert RoadmapItem.objects.count() == 0
+    _item131("لم يبدأ")
+    RoadmapItem.objects.filter(code="U-12").update(code="U-11")
+    _item131("قديمة")
+    _sync131.forwards(_Apps106, None)
+    assert RoadmapItem.objects.get(code="U-11").note == "لم يبدأ"
+    assert RoadmapItem.objects.get(code="U-12").note == "قديمة"
+
+
+def test_0131_spec_stale_line_and_dependency_on_0130() -> None:
+    assert _sync131.U12 == "U-12"
+    assert _sync131.STALE_LINE == "لم يبدأ"
+    assert _sync131.Migration.dependencies == [("roadmap", "0130_sync_u12_card1_2026_12_14")]
