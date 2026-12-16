@@ -23,6 +23,11 @@ updates:
       # أوّلُ مجموعةٍ مطابِقةٍ تكسب، فتسبق python-patch-minor.
       playwright:
         patterns: ["playwright"]
+      # cryptography وpyOpenSSL تُرقّيان معاً في طلبٍ واحد بلا تقييد بنوع الإصدار: pyOpenSSL 26.4.0
+      # تشترط cryptography<51، فترقيةُ cryptography 51 وحدَها تُسقط التثبيت، وpyOpenSSL 26.5.1 تقبلها
+      # (W-20261216-001). أوّلُ مجموعةٍ مطابِقةٍ تكسب، فتسبق python-patch-minor لتأخذ الحزمتين.
+      crypto:
+        patterns: ["cryptography", "pyOpenSSL"]
       python-patch-minor:
         update-types: ["patch", "minor"]
     ignore:
@@ -67,6 +72,12 @@ updates:
       # تُرفع هذه القاعدة حين يقبل boto3 الإصدار 4 (راجع تعارضه قبل كلّ محاولة).
       - dependency-name: "python-dateutil"
         update-types: ["version-update:semver-major"]
+      # sentry-sdk 3.0.0 حذف send_default_pii فيسقط sentry_sdk.init في production.py وstaging.py بـTypeError
+      # (قرار المالك 2026-11-30، #1562): لا ترقيةَ آلية إلى 3، والترحيلُ بطلبٍ مستقلّ. الاستثناءُ بلا
+      # update-types لأنّ القيدَ مدىً مفتوح (من 3 فما فوق) لا إصدارٌ بعينه؛ ترقياتُ 2.x تبقى مسموحة.
+      # يحرسه tests/test_sentry_sdk_pin.py وtests/test_dependabot_rules.py.
+      - dependency-name: "sentry-sdk*"
+        versions: [">=3"]
 
   # جافاسكربت — package-lock.json (أداةُ نشرٍ وحيدة: `railway`، لا أثر runtime؛ أُزيل Tailwind
   # وخطُّ بنائه في VI-12، فلا `tailwindcss` ولا `postcss` بعد الآن).
