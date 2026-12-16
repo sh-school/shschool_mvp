@@ -54,7 +54,7 @@ def log_contact(
         student=student,
         absence_date=absence_date,
         outcome=outcome,
-        note=(note or "").strip(),
+        note=(note or "").strip()[:200],  # العمود نصٌّ مشفَّر فالحدّ هنا لا في القاعدة
         channel=channel,
         contacted_by=by,
         contacted_at=now or timezone.now(),

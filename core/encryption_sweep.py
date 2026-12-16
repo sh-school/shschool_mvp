@@ -20,6 +20,10 @@ FIELDS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("operations", "ExcusedExit", ("reason",)),
     ("operations", "ExitPermit", ("note",)),
     ("operations", "StudentAttendance", ("excuse_notes",)),
+    ("operations", "AbsenceActionLog", ("note",)),
+    ("operations", "GuardianContact", ("note",)),
+    ("assessments", "StudentAssessmentGrade", ("notes",)),
+    ("staff_affairs", "LeaveRequest", ("reason",)),
     (
         "exam_control",
         "ExamIncident",
@@ -80,7 +84,8 @@ def sweep(model: Any, fields: Any, batch: int = 500) -> dict[str, int]:
     متكرّرٌ بلا أثر: الصفُّ المشفَّر والفارغ لا يُلمسان، فالتشغيلُ الثاني يعطي 0.
     """
     db = router.db_for_write(model)
-    manager = model._default_manager.using(db)
+    # _base_manager: السجلّ المضاف إليه فقط (AbsenceActionLog) يرفض مديرُه الافتراضيّ update.
+    manager = model._base_manager.using(db)
     done: dict[str, int] = {}
     for field in fields:
         n = 0

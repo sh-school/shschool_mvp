@@ -35,6 +35,7 @@ from .excuse_service import (  # noqa: F401  (EXCUSE_GRACE_DAYS يُستورد �
 )
 from .grading_batch import _ROW_KEYS, recalculate_class_batched, save_all_batched
 from .models import (
+    GRADE_NOTE_MAX,
     AnnualSubjectResult,
     Assessment,
     AssessmentPackage,
@@ -140,7 +141,7 @@ class GradeService(ExcuseServiceMixin):
             existing.is_absent = is_absent
             if is_excused is not None:
                 existing.is_excused = is_excused
-            existing.notes = notes
+            existing.notes = notes[:GRADE_NOTE_MAX]
             existing.entered_by = entered_by
             existing.save()
             obj, created = existing, False
@@ -152,7 +153,7 @@ class GradeService(ExcuseServiceMixin):
                 grade=grade,
                 is_absent=is_absent,
                 is_excused=bool(is_excused),
-                notes=notes,
+                notes=notes[:GRADE_NOTE_MAX],
                 entered_by=entered_by,
             )
             created = True

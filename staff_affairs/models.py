@@ -8,6 +8,7 @@ staff_affairs/models.py — نماذج شؤون الموظفين
 from django.db import models
 
 from core.academic_calendar import default_academic_year
+from core.fields import EncryptedTextField
 from core.models.base import AuditedModel, SchoolScopedModel
 from core.models.school import School
 from core.models.user import CustomUser
@@ -206,7 +207,7 @@ class LeaveRequest(AuditedModel):
     start_date = models.DateField(verbose_name="تاريخ البداية")
     end_date = models.DateField(verbose_name="تاريخ النهاية")
     days_count = models.PositiveSmallIntegerField(verbose_name="عدد الأيام")
-    reason = models.TextField(max_length=1000, verbose_name="السبب")
+    reason = EncryptedTextField(max_length=1000, verbose_name="السبب")
     attachment = models.FileField(
         upload_to="leave_attachments/%Y/%m/",
         blank=True,

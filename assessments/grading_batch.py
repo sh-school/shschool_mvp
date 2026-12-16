@@ -16,6 +16,7 @@ from core.domain.grades import PASS_MARK
 from core.models import StudentEnrollment
 
 from .models import (
+    GRADE_NOTE_MAX,
     AnnualSubjectResult,
     Assessment,
     AssessmentPackage,
@@ -130,7 +131,7 @@ def save_all_batched(assessment: Assessment, post: Any, entered_by: CustomUser |
             current.school = assessment.school
             current.grade = grade
             current.is_absent = is_absent
-            current.notes = notes
+            current.notes = notes[:GRADE_NOTE_MAX]
             current.entered_by = entered_by
             current.entered_at = now
             to_update.append(current)
@@ -143,7 +144,7 @@ def save_all_batched(assessment: Assessment, post: Any, entered_by: CustomUser |
                     grade=grade,
                     is_absent=is_absent,
                     is_excused=False,
-                    notes=notes,
+                    notes=notes[:GRADE_NOTE_MAX],
                     entered_by=entered_by,
                 )
             )
