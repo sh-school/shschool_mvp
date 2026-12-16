@@ -14077,3 +14077,137 @@ def test_0131_spec_stale_line_and_dependency_on_0130() -> None:
     assert _sync131.U12 == "U-12"
     assert _sync131.STALE_LINE == "لم يبدأ"
     assert _sync131.Migration.dependencies == [("roadmap", "0130_sync_u12_card1_2026_12_14")]
+
+
+# ── 0132: إغلاق U-12 بعد نشر البطاقات الخمس (2026-12-16) ──
+
+_sync132 = importlib.import_module("roadmap.migrations.0132_close_u12_2026_12_16")
+
+
+def _line132(text: str) -> str:
+    return f"{_sync132.STAMP} {text}"
+
+
+def test_0132_closes_u12_once_with_progress_pr_and_note() -> None:
+    from datetime import date
+
+    _item112("U-12", status="doing", progress=33, end_date=None, pr="#1649")
+    assert _sync132.close_u12(RoadmapItem) == ["U-12"]
+    item = RoadmapItem.objects.get(code="U-12")
+    assert (item.status, item.progress, item.end_date) == ("done", 100, date(2026, 12, 16))
+    assert item.start_date == date(2026, 11, 20)
+    assert item.note == f"قديمة\n{_line132(_sync132.U12_TEXT)}"
+    assert item.note.count(_line132(_sync132.U12_TEXT)) == 1
+    assert item.pr == "#1649 #1664 #1665 #1666 #1667"
+
+
+def test_0132_runs_twice_without_repeating_the_note_or_the_pr() -> None:
+    _item112("U-12", status="doing", progress=33, pr="#1649")
+    _sync132.forwards(_Apps106, None)
+    _sync132.forwards(_Apps106, None)
+    assert _sync132.close_u12(RoadmapItem) == []
+    item = RoadmapItem.objects.get(code="U-12")
+    assert item.note.count(_line132(_sync132.U12_TEXT)) == 1
+    assert item.pr.split().count("#1664") == 1
+    assert item.pr == "#1649 #1664 #1665 #1666 #1667"
+
+
+def test_0132_done_u12_is_left_untouched() -> None:
+    from datetime import date
+
+    _item112("U-12", status="done", progress=100, pr="#1500")
+    assert _sync132.close_u12(RoadmapItem) == []
+    item = RoadmapItem.objects.get(code="U-12")
+    assert (item.status, item.progress, item.note, item.pr) == (
+        "done",
+        100,
+        "قديمة",
+        "#1500",
+    )
+    assert item.end_date == date(2026, 12, 2)
+
+
+def test_0132_keeps_an_end_date_already_set_even_if_past() -> None:
+    from datetime import date
+
+    _item112("U-12", status="doing", progress=33, end_date=date(2026, 12, 2), pr="#1649")
+    assert _sync132.close_u12(RoadmapItem) == ["U-12"]
+    item = RoadmapItem.objects.get(code="U-12")
+    assert item.end_date == date(2026, 12, 2)
+    assert item.start_date == date(2026, 11, 20)
+
+
+def test_0132_empty_end_date_becomes_the_closing_date_and_start_is_kept() -> None:
+    from datetime import date
+
+    _item112("U-12", status="doing", progress=33, start_date=None, end_date=None, pr="#1649")
+    assert _sync132.close_u12(RoadmapItem) == ["U-12"]
+    item = RoadmapItem.objects.get(code="U-12")
+    assert item.end_date == date(2026, 12, 16)
+    assert item.start_date is None
+
+
+def test_0132_pr_that_would_exceed_64_chars_stays_as_it_is_and_still_closes() -> None:
+    existing = " ".join(f"#{n}" for n in range(1000, 1010))
+    assert len(existing) <= 64 and len(f"{existing} #1664 #1665 #1666 #1667") > 64
+    _item112("U-12", status="doing", progress=33, end_date=None, pr=existing)
+    assert _sync132.close_u12(RoadmapItem) == ["U-12"]
+    item = RoadmapItem.objects.get(code="U-12")
+    assert item.pr == existing
+    assert item.status == "done"
+    assert item.note == f"قديمة\n{_line132(_sync132.U12_TEXT)}"
+
+
+def test_0132_keeps_earlier_note_lines_before_the_new_one() -> None:
+    _item112("U-12", status="doing", progress=33, pr="#1649", note="سطر أول\nسطر ثانٍ")
+    assert _sync132.close_u12(RoadmapItem) == ["U-12"]
+    item = RoadmapItem.objects.get(code="U-12")
+    assert item.note == f"سطر أول\nسطر ثانٍ\n{_line132(_sync132.U12_TEXT)}"
+
+
+def test_0132_leaves_gate_criterion_title_and_lane_as_they_are() -> None:
+    _item112("U-12", status="doing", progress=33, pr="#1649")
+    _sync132.forwards(_Apps106, None)
+    item = RoadmapItem.objects.get(code="U-12")
+    assert item.gate == "owner"
+    assert (item.title, item.criterion, item.lane) == ("بندٌ اختباريّ", "معيارٌ اختباريّ", "ops")
+
+
+def test_0132_does_not_touch_other_items() -> None:
+    _item112("U-11", status="doing", progress=40, pr="#1580")
+    _item112("U-13", status="todo", progress=0, start_date=None, end_date=None, pr="")
+    _sync132.forwards(_Apps106, None)
+    for code in ("U-11", "U-13"):
+        item = RoadmapItem.objects.get(code=code)
+        assert (item.status, item.progress, item.note, item.pr) == (
+            ("doing", 40, "قديمة", "#1580") if code == "U-11" else ("todo", 0, "قديمة", "")
+        ), code
+
+
+def test_0132_missing_item_and_empty_database_are_noops() -> None:
+    _sync132.forwards(_Apps106, None)
+    assert RoadmapItem.objects.count() == 0
+    assert _sync132.close_u12(RoadmapItem) == []
+    _item112("U-11", status="doing", progress=40, pr="#1580")
+    _sync132.forwards(_Apps106, None)
+    assert not RoadmapItem.objects.filter(code="U-12").exists()
+    assert RoadmapItem.objects.get(code="U-11").status == "doing"
+
+
+def test_0132_public_text_has_no_local_path_host_or_long_hex() -> None:
+    import re
+
+    text = _sync132.U12_TEXT
+    assert not re.search(r"[A-Za-z]:[\\/]", text)
+    assert "/Users/" not in text
+    assert not re.search(r"[a-z0-9-]+\.[a-z]{2,}", text, re.IGNORECASE)
+    assert not re.search(r"[0-9a-fA-F]{7,}", text)
+
+
+def test_0132_spec_code_pr_texts_and_dependency_on_0131() -> None:
+    assert _sync132.U12 == "U-12"
+    assert _sync132.U12_PRS == "#1664 #1665 #1666 #1667"
+    assert _sync132.STAMP == "[2026-12-16]"
+    assert _sync132.U12_TEXT.startswith("يُغلق بأمر المالك (2026-12-16) بعد نشر البطاقات الخمس:")
+    assert _sync132.U12_TEXT.endswith("وقائمتها موثّقة خارج المستودع (2026-12-16).")
+    assert _sync132.Migration.dependencies == [("roadmap", "0131_u12_note_cleanup_2026_12_14")]
