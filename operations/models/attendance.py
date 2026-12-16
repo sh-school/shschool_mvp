@@ -255,7 +255,7 @@ class StudentAttendance(models.Model):
         related_name="rows",
         verbose_name="العذرُ المقبول",
     )
-    excuse_notes = models.TextField(blank=True, verbose_name="بيان العذر")
+    excuse_notes = EncryptedTextField(blank=True, verbose_name="بيان العذر")
     excuse_file = models.FileField(
         upload_to=_excuse_upload_path,
         blank=True,

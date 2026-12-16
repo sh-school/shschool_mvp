@@ -26,7 +26,9 @@ class Command(BaseCommand):
     def handle(self, *args: Any, **options: Any) -> None:
         if options["apply"]:
             for app, name, fields in FIELDS:
-                sweep(apps.get_model(app, name), fields)
+                # أعدادُ ما شُفّر في هذا التشغيل: الصفرُ بعد الكنس وحده لا يُثبت أنّه عمل.
+                for f, done in sweep(apps.get_model(app, name), fields).items():
+                    self.stdout.write(f"{name}.{f}: شُفّر {done}")
         remaining = 0
         for app, name, fields in FIELDS:
             model = apps.get_model(app, name)
