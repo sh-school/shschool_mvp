@@ -793,7 +793,7 @@ class ClassExit(models.Model):
     clinic_alert_stage = models.PositiveSmallIntegerField(
         default=0, verbose_name="مرحلةُ تنبيه العودة من العيادة"
     )
-    followup_reason = models.TextField(blank=True, verbose_name="سببُ التحويل إلى متابعة")
+    followup_reason = EncryptedTextField(blank=True, verbose_name="سببُ التحويل إلى متابعة")
     followup_at = models.DateTimeField(null=True, blank=True, verbose_name="وقتُ التحويل إلى متابعة")
     # لحظتا العيادة (إدارةُ الأجنحة 3/4): يضغطهما الممرّضُ، ويراهما المشرفُ **دون سبب الزيارة** (السببُ في `ClinicVisit` وحدَها).
     clinic_arrived_at = models.DateTimeField(null=True, blank=True, verbose_name="وصل العيادة")

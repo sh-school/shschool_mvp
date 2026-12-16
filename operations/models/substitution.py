@@ -2,6 +2,7 @@
 
 from django.db import models
 
+from core.fields import EncryptedTextField
 from core.models import ClassGroup, CustomUser, School
 
 from .attendance import Session
@@ -39,7 +40,7 @@ class TeacherAbsence(models.Model):
     reason = models.CharField(
         max_length=20, choices=REASON, default="other", verbose_name="سبب الغياب"
     )
-    reason_notes = models.TextField(blank=True, verbose_name="تفاصيل")
+    reason_notes = EncryptedTextField(blank=True, verbose_name="تفاصيل")
     status = models.CharField(
         max_length=10, choices=STATUS, default="pending", db_index=True, verbose_name="الحالة"
     )
