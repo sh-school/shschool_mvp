@@ -90,6 +90,13 @@ def _raw(model, pk, column):
         return cur.fetchone()[0]
 
 
+# قيودُ فحصٍ على الصفّ نفسه لا يؤجّلها SET CONSTRAINTS: نُرضيها صراحةً لكلّ نموذجٍ يحتاج.
+_SHAPE_OVERRIDES = {
+    "staff_affairs.PermitRequest": lambda: {"end_time": datetime.time(9, 0)},
+    "assessments.ExamMisconduct": lambda: {"setup_id": uuid.uuid4(), "basis": ""},
+}
+
+
 def _make(model):
     """يُدرج صفّاً بكلّ حقوله المشفَّرة مملوءة، بلا `save()` ولا مفاتيحَ أجنبيّةٍ حقيقيّة."""
     values = {f.name: _value_for(f) for f in _discovered(model)}
@@ -98,6 +105,8 @@ def _make(model):
         if f.name in values or f.primary_key and f.auto_created:
             continue
         kwargs[f.attname] = _filler(f)
+    if model._meta.label in _SHAPE_OVERRIDES:
+        kwargs.update(_SHAPE_OVERRIDES[model._meta.label]())
     obj = model(**kwargs, **values)
     with connection.cursor() as cur:
         cur.execute("SET CONSTRAINTS ALL DEFERRED")
