@@ -730,7 +730,7 @@ class ExamDeprivation(models.Model):
         related_name="+",
         verbose_name="سجّله",
     )
-    note = models.CharField(max_length=300, blank=True, verbose_name="ملاحظة")
+    note = EncryptedTextField(max_length=300, blank=True, verbose_name="ملاحظة")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاريخ الإنشاء")
 
     class Meta:
@@ -798,7 +798,7 @@ class ExamMisconduct(models.Model):
         related_name="+",
         verbose_name="سجّله",
     )
-    note = models.CharField(max_length=300, blank=True, verbose_name="ملاحظة")
+    note = EncryptedTextField(max_length=300, blank=True, verbose_name="ملاحظة")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاريخ الإنشاء")
 
     class Meta:

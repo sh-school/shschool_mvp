@@ -230,7 +230,7 @@ class LeaveRequest(AuditedModel):
         verbose_name="راجعها",
     )
     reviewed_at = models.DateTimeField(null=True, blank=True, verbose_name="تاريخ المراجعة")
-    rejection_reason = models.TextField(blank=True, verbose_name="سبب الرفض")
+    rejection_reason = EncryptedTextField(blank=True, verbose_name="سبب الرفض")
     academic_year = models.CharField(
         max_length=9,
         default=default_academic_year,
@@ -365,7 +365,7 @@ class StaffAttendance(AuditedModel):
     )
     #: البند 2.4 «دون إذن أو عذر مقبول» — العذرُ الذي قُبل فعُدّ الحضورُ بعد 9:00 تأخّراً،
     #: ولا يقبله إلّا المديرُ أو من ينوب عنه (م-7). ونصُّه هنا وحدَه لا في سجلّ التدقيق.
-    accepted_excuse = models.CharField(
+    accepted_excuse = EncryptedTextField(
         max_length=300, blank=True, verbose_name="العذر المقبول (البند 2.4)"
     )
     #: م-7: «ويُسجَّل مع العذر سببُه ومن قبله ووقتُ القبول».
@@ -473,7 +473,7 @@ class PermitRequest(AuditedModel):
     start_time = models.TimeField(verbose_name="من الساعة")
     end_time = models.TimeField(verbose_name="إلى الساعة")
     duration_minutes = models.PositiveSmallIntegerField(verbose_name="المدة بالدقائق")
-    reason = models.CharField(max_length=500, verbose_name="سبب الطلب")
+    reason = EncryptedTextField(max_length=500, verbose_name="سبب الطلب")
     status = models.CharField(
         max_length=10, choices=PERMIT_STATUS, default="pending", verbose_name="الحالة"
     )
