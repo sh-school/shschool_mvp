@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from django.db import connections, router
+from django.db import connections, router, transaction
 
 #: بادئةُ رمز Fernet — ما بدأ بها فهو مشفَّر.
 FERNET_PREFIX = "gAAAAA"
@@ -19,6 +19,7 @@ FIELDS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("operations", "TardinessExcuse", ("reason",)),
     ("operations", "ExcusedExit", ("reason",)),
     ("operations", "ExitPermit", ("note",)),
+    ("operations", "StudentAttendance", ("excuse_notes",)),
     (
         "exam_control",
         "ExamIncident",
@@ -78,7 +79,8 @@ def sweep(model: Any, fields: Any, batch: int = 500) -> dict[str, int]:
 
     متكرّرٌ بلا أثر: الصفُّ المشفَّر والفارغ لا يُلمسان، فالتشغيلُ الثاني يعطي 0.
     """
-    manager = model._default_manager
+    db = router.db_for_write(model)
+    manager = model._default_manager.using(db)
     done: dict[str, int] = {}
     for field in fields:
         n = 0
@@ -88,10 +90,18 @@ def sweep(model: Any, fields: Any, batch: int = 500) -> dict[str, int]:
             if not pks:
                 break
             for pk in pks:
-                value = manager.filter(pk=pk).values_list(field, flat=True).first()
-                if value:
-                    manager.filter(pk=pk).update(**{field: value})
-                    n += 1
+                # القراءةُ والكتابةُ في معاملةٍ واحدة بقفل الصفّ (لصفٍّ واحدٍ لا للدفعة): فمن
+                # مسح النصَّ في اللحظة نفسها لا يعيده الكنسُ (tardiness_delete).
+                with transaction.atomic(using=db):
+                    value = (
+                        manager.select_for_update()
+                        .filter(pk=pk)
+                        .values_list(field, flat=True)
+                        .first()
+                    )
+                    if value:
+                        manager.filter(pk=pk).update(**{field: value})
+                        n += 1
             after = pks[-1]
         done[field] = n
     return done
