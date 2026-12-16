@@ -75,3 +75,28 @@ def test_sentry_sdk_ignored_from_major_3_not_wholly() -> None:
     entry = entries[0]
     assert entry["versions"] == [">=3"]
     assert "update-types" not in entry, "الاستثناءُ الكليّ يُسقط ترقياتِ 2.x معه"
+
+
+def _independent_group_patterns() -> set[str]:
+    """اتحادُ patterns كلّ مجموعةٍ في قسم pip ما عدا python-patch-minor: حزمُ الطلبات المستقلّة."""
+    patterns: set[str] = set()
+    for name, group in _groups_in_order():
+        if name != "python-patch-minor":
+            patterns.update(group.get("patterns", []))
+    return patterns
+
+
+def test_python_patch_minor_excludes_exactly_independent_groups() -> None:
+    """exclude-patterns في python-patch-minor تساوي اتحادَ patterns المجموعات الأخرى، فلا تُنسى مجموعةٌ مستقلّة."""
+    group = dict(_groups_in_order())["python-patch-minor"]
+    assert set(group.get("exclude-patterns", [])) == _independent_group_patterns()
+
+
+def test_python_patch_minor_keeps_playwright_plugins_eligible() -> None:
+    """axe-playwright-python وpytest-playwright ليستا مستثناتين: لا تطابقهما exclude-patterns."""
+    group = dict(_groups_in_order())["python-patch-minor"]
+    excluded = group.get("exclude-patterns", [])
+    for name in ("axe-playwright-python", "pytest-playwright"):
+        assert not any(
+            fnmatch.fnmatch(name.lower(), p.lower()) for p in excluded
+        ), f"{name} مستثنى خطأً"
