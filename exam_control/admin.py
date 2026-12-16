@@ -59,7 +59,8 @@ class ExamSessionAdmin(admin.ModelAdmin):
 class ExamIncidentAdmin(admin.ModelAdmin):
     list_display = ["session", "incident_type", "severity", "student", "status", "incident_time"]
     list_filter = ["incident_type", "severity", "status"]
-    search_fields = ["description", "student__full_name"]
+    # الوصف مشفَّر فالبحث فيه يعود فارغًا بصمت، فلا يُدرج
+    search_fields = ["student__full_name"]
     autocomplete_fields = ["student", "reported_by", "session", "behavior_link"]
     date_hierarchy = "incident_time"
 
