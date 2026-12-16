@@ -24,13 +24,29 @@ def _sentry_specifier() -> SpecifierSet:
     raise AssertionError("sentry-sdk غائبٌ من requirements.txt")
 
 
+def _sentry_lower_bound() -> Version:
+    """يُرجع الحدّ الأدنى المكتوب بالمعامل `>=` في قيد sentry-sdk، محسوبًا من الملف."""
+    lowers = [Version(item.version) for item in _sentry_specifier() if item.operator == ">="]
+    assert len(lowers) == 1, "يجب أن يحتوي القيد على حدٍّ أدنى واحد بالمعامل >="
+    return lowers[0]
+
+
 def test_sentry_sdk_excludes_major_3() -> None:
     """الإصدار 3.0.0 (الذي كسر CI) يجب أن يُستبعد صراحةً بالسقف."""
     assert not _sentry_specifier().contains(Version("3.0.0"))
 
 
 def test_sentry_sdk_keeps_2x_line_allowed() -> None:
-    """الحدّ الأدنى 2.75.0 وما بعده ضمن خطّ 2.x يبقى مقبولاً."""
-    spec = _sentry_specifier()
-    assert spec.contains(Version("2.75.0"))
-    assert spec.contains(Version("2.99.0"))
+    """أيّ إصدار ضمن خطّ 2.x (مثل 2.99.0) يبقى مقبولاً، فلا يُسقِط رفعُ الحدّ الأدنى القيدَ."""
+    assert _sentry_specifier().contains(Version("2.99.0"))
+
+
+def test_sentry_sdk_lower_bound_is_2x_and_not_below_2_75() -> None:
+    """الحدّ الأدنى المكتوب في القيد إصداره الرئيسي 2، ولا يقلّ عن 2.75.0.
+
+    يُقرأ الحدّ من الملف لا يُكتب بقيمته الحالية، فيقبل رفعه داخل خطّ 2.x،
+    ويفشل إن نزل إلى ما دون 2.75.0 أو انتقل إلى الإصدار 3.
+    """
+    lower = _sentry_lower_bound()
+    assert lower.major == 2
+    assert lower >= Version("2.75.0")
