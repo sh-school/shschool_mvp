@@ -30,6 +30,9 @@ updates:
         patterns: ["cryptography", "pyOpenSSL"]
       python-patch-minor:
         update-types: ["patch", "minor"]
+        # تُستثنى حزمُ المجموعات المستقلّة أعلاه كلّها: عند تحديث هذا الطلب يُعيد Dependabot بناءه
+        # ويضمّ الحزمَ التي لها طلبٌ مستقلّ فيُغلقه (W-20261216-002). يحرسه tests/test_dependabot_rules.py.
+        exclude-patterns: ["redis", "channels", "channels-redis", "playwright", "cryptography", "pyOpenSSL"]
     ignore:
       # django-celery-beat يفرض cron-descriptor<2.0.0 حتى في أحدث إصداره
       # (2.9.0، تحقّقتُ عبر PyPI 2026-09-18) — ليس تعارضاً عابراً يُنتظر
