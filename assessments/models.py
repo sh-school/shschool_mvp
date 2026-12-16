@@ -349,6 +349,10 @@ EXCUSE_TYPES = [
 ]
 
 
+#: حدّ ملاحظة الدرجة؛ العمود نصٌّ مشفَّر فلا تفرضه القاعدة، والخدمة تقصّ إليه.
+GRADE_NOTE_MAX = 200
+
+
 class StudentAssessmentGrade(models.Model):
     """درجة طالب في تقييم خام"""
 
@@ -399,7 +403,7 @@ class StudentAssessmentGrade(models.Model):
         verbose_name="قرّر العذر",
     )
     excuse_decided_at = models.DateTimeField(null=True, blank=True, verbose_name="وقت قرار العذر")
-    notes = models.CharField(max_length=200, blank=True, verbose_name="ملاحظة")
+    notes = EncryptedTextField(max_length=GRADE_NOTE_MAX, blank=True, verbose_name="ملاحظة")
     entered_by = models.ForeignKey(
         CustomUser,
         on_delete=models.SET_NULL,

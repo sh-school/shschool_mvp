@@ -149,7 +149,7 @@ class AbsenceActionLog(AppendOnlyModel):
         max_length=20, choices=KINDS, default="other", verbose_name="نوعُ الإجراء"
     )
     status = models.CharField(max_length=20, choices=STATUSES, verbose_name="الحالة")
-    note = models.CharField(max_length=200, blank=True, verbose_name="ملاحظة")
+    note = EncryptedTextField(max_length=200, blank=True, verbose_name="ملاحظة")
     #: استلامُ الإجازة المرضيّة يرتبط بالعذر القائم إن وُجد — لا نسخةً منه.
     excuse = models.ForeignKey(
         AbsenceExcuse,

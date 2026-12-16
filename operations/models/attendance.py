@@ -525,7 +525,7 @@ class GuardianContact(models.Model):
     channel = models.CharField(
         max_length=6, choices=CHANNELS, default="phone", verbose_name="وسيلة التواصل"
     )
-    note = models.CharField(max_length=200, blank=True, verbose_name="ملاحظة")
+    note = EncryptedTextField(max_length=200, blank=True, verbose_name="ملاحظة")
     contacted_by = models.ForeignKey(
         CustomUser,
         on_delete=models.SET_NULL,
