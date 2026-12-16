@@ -19,6 +19,11 @@ FIELDS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("operations", "TardinessExcuse", ("reason",)),
     ("operations", "ExcusedExit", ("reason",)),
     ("operations", "ExitPermit", ("note",)),
+    (
+        "exam_control",
+        "ExamIncident",
+        ("description", "injuries", "action_taken", "attachments", "recommendations"),
+    ),
 )
 
 

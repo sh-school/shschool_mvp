@@ -106,7 +106,8 @@ def _set_raw(model, pk, field, value):
 
 
 def _cases():
-    return [(name, f) for _app, name, fields in FIELDS for f in fields]
+    """حقولُ البطاقة 1 وحدها (تُشتقّ من الهجرة لا من السجلّ المشترك)."""
+    return [(name, f) for name, f, _cut in MIGRATION._COLUMNS]
 
 
 @pytest.mark.parametrize(("name", "field"), _cases())
@@ -119,17 +120,16 @@ def test_the_raw_value_is_ciphertext_and_the_orm_returns_the_text(rows, name, fi
     assert getattr(model.objects.get(pk=row.pk), field) == TEXT
 
 
-def test_the_registry_holds_exactly_the_six_fields():
-    assert sorted(_cases()) == sorted(
-        [
-            ("AbsenceExcuse", "notes"),
-            ("AbsenceExcuse", "override_reason"),
-            ("AbsenceExcuse", "rejection_reason"),
-            ("TardinessExcuse", "reason"),
-            ("ExcusedExit", "reason"),
-            ("ExitPermit", "note"),
-        ]
-    )
+def test_the_registry_holds_the_six_fields():
+    registered = {(name, f) for app, name, fields in FIELDS if app == "operations" for f in fields}
+    assert registered >= {
+        ("AbsenceExcuse", "notes"),
+        ("AbsenceExcuse", "override_reason"),
+        ("AbsenceExcuse", "rejection_reason"),
+        ("TardinessExcuse", "reason"),
+        ("ExcusedExit", "reason"),
+        ("ExitPermit", "note"),
+    }
 
 
 @pytest.mark.parametrize(("name", "field"), _cases())

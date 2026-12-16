@@ -8,6 +8,7 @@ import uuid
 from django.db import models
 
 from core.academic_calendar import default_academic_year
+from core.fields import EncryptedTextField
 
 
 def _uuid():
@@ -213,11 +214,11 @@ class ExamIncident(models.Model):
         max_length=15, choices=TYPES, default="other", verbose_name="نوع الحادثة"
     )
     severity = models.PositiveSmallIntegerField(choices=SEVERITY, default=1, verbose_name="الخطورة")
-    description = models.TextField(verbose_name="وصف الحادث التفصيلي")  # القسم ب
-    injuries = models.TextField(blank=True, verbose_name="الإصابات والأضرار")  # القسم ج
-    action_taken = models.TextField(blank=True, verbose_name="الإجراء الفوري")  # القسم د
-    attachments = models.TextField(blank=True, verbose_name="المرفقات/الشهود")  # القسم هـ
-    recommendations = models.TextField(blank=True, verbose_name="التوصيات")  # القسم و
+    description = EncryptedTextField(verbose_name="وصف الحادث التفصيلي")  # القسم ب
+    injuries = EncryptedTextField(blank=True, verbose_name="الإصابات والأضرار")  # القسم ج
+    action_taken = EncryptedTextField(blank=True, verbose_name="الإجراء الفوري")  # القسم د
+    attachments = EncryptedTextField(blank=True, verbose_name="المرفقات/الشهود")  # القسم هـ
+    recommendations = EncryptedTextField(blank=True, verbose_name="التوصيات")  # القسم و
     status = models.CharField(max_length=10, choices=STATUS, default="open", verbose_name="الحالة")
     incident_time = models.DateTimeField(auto_now_add=True, verbose_name="وقت الحادثة")
     resolved_at = models.DateTimeField(null=True, blank=True, verbose_name="وقت المعالجة")
