@@ -12,7 +12,7 @@ pytest-xdist==3.9.0          # Parallel test execution across CPU cores
 pytest-testmon==2.4.2        # Incremental testing — only run tests affected by changes
 coverage==7.18.0
 factory-boy==3.3.3
-Faker==40.69.0
+Faker==40.83.0
 
 # Code quality
 black==26.12.0
